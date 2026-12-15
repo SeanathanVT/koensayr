@@ -19,6 +19,9 @@ tools/.cmdline-tools-*.zip
 tools/gdbserver
 tools/_attach-mtkbt-gdb-commands.gdb
 tools/apktool-*.jar
+tools/dalvik-smoke-test/cache/
+tools/dalvik-smoke-test/probe/.gradle/
+tools/dalvik-smoke-test/probe/build/
 
 # Bluetooth SIG spec PDFs referenced by docs/BT-COMPLIANCE.md §0 but not
 # redistributable (Bluetooth SIG copyright). Place locally for citation

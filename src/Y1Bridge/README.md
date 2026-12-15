@@ -90,3 +90,9 @@ Source is tiny — three files total:
 - `app/src/main/java/com/koensayr/y1/bridge/MediaBridgeService.java` (~440 lines)
 - `app/src/main/java/com/koensayr/y1/bridge/BootReceiver.java` (~24 lines)
 - `app/src/main/AndroidManifest.xml` (~41 lines)
+
+## Testing
+
+`tools/dalvik-smoke-test.sh <baseline.apk> <candidate.apk>` installs both builds
+on Android-x86 4.2.2 (Dalvik) under qemu, runs every Binder transaction, and
+diffs the replies. Use it for toolchain bumps; see its `--help`.

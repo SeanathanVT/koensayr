@@ -20,7 +20,7 @@ The pinned hashes are the regression suite. Not every contributor has a Y1, so e
 ## Y1Bridge
 
 - Runs on Android 4.2.2 (API 17, Dalvik). Java 8 source/target stays.
-- AGP bundles D8, so AGP or JDK-target bumps change `classes.dex`. Keep the APK byte-identical, or verify the new one on Dalvik 4.2.2 (install-time verification plus the Binder transactions in `MediaBridgeService`) before merging.
+- AGP bundles D8, so AGP or JDK-target bumps change `classes.dex`. Keep the APK byte-identical, or check the new one against a baseline with [`tools/dalvik-smoke-test.sh`](tools/dalvik-smoke-test.sh) (Dalvik 4.2.2 under qemu) before merging.
 - JDK requirements differ between the Y1Bridge build and `patch_y1_apk.py`; see [`docs/ANDROID-SDK.md`](docs/ANDROID-SDK.md#jdk-requirement).
 
 ## Docs
