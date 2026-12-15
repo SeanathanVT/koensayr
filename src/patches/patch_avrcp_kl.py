@@ -20,7 +20,7 @@ Row 200 (`KEY_PLAYCD → MEDIA_PLAY`) is unchanged, so CTs that send
 `0x44 PLAY` as a toggle (the older convention) continue to route through
 `cond_play_strict` (`if isPlaying: playOrPause() else play(true)`) as before.
 
-The AVRCP.kl file is byte-identical across stock 3.0.2 and 3.0.7
+The AVRCP.kl file is byte-identical across stock 3.0.2, 3.0.7 and 3.1.2
 (`366670c4f944150bd657d9377839463a`); `KNOWN_AVRCP_KL_MD5S` maps each
 known firmware to its expected stock MD5 so a future build that diverges
 gets a clean MD5-mismatch report rather than silent miscompare.
@@ -33,8 +33,6 @@ import sys
 from pathlib import Path
 
 KNOWN_AVRCP_KL_MD5S = {
-    "3af1d4ad8f955038186696950430ffda": "3.0.2",
-    "fd2ce74db9389980b55bccf3d8f15660": "3.0.7",
     "366670c4f944150bd657d9377839463a": "3.0.2/3.0.7/3.1.2",
 }
 
