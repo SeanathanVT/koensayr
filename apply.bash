@@ -237,6 +237,7 @@ FILENAME_MUSIC_APK=""
 KNOWN_FIRMWARES=(
   "3.0.2|473991dadeb1a8c4d25902dee9ee362b|1f7920228a20c01ad274c61c94a8cf36|82657db82578a38c6f1877e02407127a|com.innioasis.y1_3.0.2.apk"
   "3.0.7|663baf9f7f2a08caa82e3fba7a9baa28|83b946d1799b4f0281ba8e808ed7911b|02ae3ae89e20bde0a20e940f73e1ed1b|com.innioasis.y1_3.0.7.apk"
+  "3.1.2|cfeba65c0bfddf40998c6e8c92c874fa|6b9f647517eaea01beda6e701adad66c|6443da285bb76a4bf463c8e854dea2fa|com.innioasis.y1_3.1.2.apk"
 )
 
 # (PATH_SCRIPT_DIR set earlier — used by the --artifacts-dir staging fallback.)
@@ -463,8 +464,15 @@ else
 fi
 
 # Extract system.img from rom.zip (only file currently needed by any flag).
-echo "Extracting from ${FILENAME_ROM_ZIP}: ${FILENAME_SYSTEM_IMAGE_BASENAME}"
-if ! unzip -j -o "$rom" "${FILENAME_SYSTEM_IMAGE_BASENAME}" -d "$PATH_TMP_STAGE" >/dev/null; then
+# Builds differ on where it sits in the archive (root vs firmware/).
+rom_system_entry=$(unzip -Z1 "$rom" | awk -F/ -v f="${FILENAME_SYSTEM_IMAGE_BASENAME}" '$NF == f')
+if [[ $(grep -c . <<< "$rom_system_entry") -ne 1 ]]; then
+  echo "ERROR: expected exactly one ${FILENAME_SYSTEM_IMAGE_BASENAME} in ${FILENAME_ROM_ZIP}, found:" >&2
+  echo "${rom_system_entry:-  (none)}" >&2
+  exit 1
+fi
+echo "Extracting from ${FILENAME_ROM_ZIP}: ${rom_system_entry}"
+if ! unzip -j -o "$rom" "${rom_system_entry}" -d "$PATH_TMP_STAGE" >/dev/null; then
   echo "ERROR: extraction from ${FILENAME_ROM_ZIP} failed" >&2
   exit 1
 fi

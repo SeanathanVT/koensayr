@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/spec/v2.0.0.html). For full prose detail on any entry, see `git log`.
 
+## [Unreleased]
+### Added
+- Stock firmware v3.1.2 support. `KNOWN_FIRMWARES` enrols the new build and `patch_y1_apk.py` accepts its stock music APK. The MediaTek BT stack, `AVRCP.kl`, and the Bluetooth config files are byte-identical to 3.0.2 / 3.0.7, so `--avrcp` and `--bluetooth` apply unchanged. The `PlayerService` hooks (B5.2a/b/c) no longer depend on `.line` numbers or receiver registers, which shift in 3.1.2. 3.1.2's `rom.zip` nests its images under `firmware/`; the bash finds `system.img` at either level.
+
 ## [2.4.0] - 2026-05-22
 ### Fixed
 - Broader head-unit coverage for live metadata. Continuous notifications across track, play-state, position, and repeat/shuffle edges; head units detect each new track even when titles repeat; clean subscription state on every fresh connection.

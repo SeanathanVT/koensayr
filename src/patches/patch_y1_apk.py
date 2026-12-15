@@ -99,13 +99,14 @@ APKTOOL_JVM_FLAGS: list = []
 # patches. The md5 check rejects any non-stock input by default; pass
 # --skip-md5 to override (diagnostic use only).
 #
-# Every anchor in this script (literal-text + the AlbumsActivity regex) hits
-# on both builds. Resource-ID shifts in 3.0.7 are absorbed by the regex's
-# capture-group; .line-directive drift and const-string/jumbo opcode collapse
-# don't sit in any anchor.
+# Every anchor in this script hits on all three builds. Resource-ID shifts
+# are absorbed by the AlbumsActivity regex's capture group; the PlayerService
+# anchors whose .line numbers and registers drift (B5.2a/b/c) match any value
+# and pin their site count instead.
 STOCK_APK_MD5S = {
     "d2cd2841305830db2daf388cb9866c67": "3.0.2",
     "b910b7d0e216b4851ee7f027e8fa5336": "3.0.7",
+    "c342b4a8deaef2700fe8ebbb2c299f5c": "3.1.2",
 }
 
 # === DEBUG LOGGING TOGGLE ============================================
@@ -135,7 +136,7 @@ Y1APP_SMALI   = "smali/com/innioasis/y1/Y1Application.smali"
 PAPP_RECEIVER_SMALI = "smali/com/koensayr/PappSetReceiver.smali"
 PAPP_BROADCASTER_SMALI = "smali/com/koensayr/PappStateBroadcaster.smali"
 
-# Intent extra key we inject. Verified absent from both 3.0.2 and 3.0.7 DEX string pools.
+# Intent extra key we inject. Verified absent from the 3.0.2, 3.0.7 and 3.1.2 DEX string pools.
 ARTIST_INTENT_KEY = "artist_key"
 
 # -- Helpers ------------------------------------------------------------------
@@ -2260,25 +2261,20 @@ print(f"  Patch B5.2t: PlayerService restartPlay/autoSwitch/nextSong/prevSong �
 # entry from BasePlayerActivity's seek-bar handler and PlayerService's own
 # internal repositioning paths — every seek funnels through it before the
 # call to IjkMediaPlayer.seekTo / MediaPlayer.seekTo.
-OLD_SET_CUR_POS_HEAD = (
-    ".method public final setCurrentPosition(J)V\n"
-    "    .locals 2\n"
-    "\n"
-    "    .line 171\n"
-    "    iget-object v0, p0, Lcom/innioasis/y1/service/PlayerService;->playing:Lcom/innioasis/y1/service/PlayerService$Playing;\n"
+# .line numbers drift between builds, so the anchor matches any.
+SET_CUR_POS_HEAD_RE = re.compile(
+    r"(\.method public final setCurrentPosition\(J\)V\n"
+    r"    \.locals 2\n"
+    r"\n)"
+    r"(    \.line \d+\n"
+    r"    iget-object v0, p0, Lcom/innioasis/y1/service/PlayerService;->playing:Lcom/innioasis/y1/service/PlayerService\$Playing;\n)"
 )
-NEW_SET_CUR_POS_HEAD = (
-    ".method public final setCurrentPosition(J)V\n"
-    "    .locals 2\n"
-    "\n"
-    "    invoke-static {p1, p2}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onSeek(J)V\n"
-    "\n"
-    "    .line 171\n"
-    "    iget-object v0, p0, Lcom/innioasis/y1/service/PlayerService;->playing:Lcom/innioasis/y1/service/PlayerService$Playing;\n"
+ps_src, n = SET_CUR_POS_HEAD_RE.subn(
+    r"\1    invoke-static {p1, p2}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onSeek(J)V\n\n\2",
+    ps_src, count=1,
 )
-if OLD_SET_CUR_POS_HEAD not in ps_src:
+if n != 1:
     sys.exit("ERROR: Patch B5.2a anchor not found in PlayerService.smali (setCurrentPosition header).")
-ps_src = ps_src.replace(OLD_SET_CUR_POS_HEAD, NEW_SET_CUR_POS_HEAD, 1)
 with open(ps_path, 'w') as f:
     f.write(ps_src)
 print(f"  Patch B5.2a: PlayerService.setCurrentPosition → PlaybackStateBridge.onSeek")
@@ -2291,53 +2287,23 @@ print(f"  Patch B5.2a: PlayerService.setCurrentPosition → PlaybackStateBridge.
 # ~100-500 ms before OnPreparedListener would. Same-track invocations
 # (resume-from-pause) hit the audio_id dedup, no spurious wire CHANGED.
 #
-# Each setDataSource is uniquely identified by receiver register + the
-# following .line marker (verified: only 3 setDataSource calls in
-# PlayerService.smali).
-TO_RESTART_HOOKS = [
-    # (anchor, replacement) tuples for each setDataSource site in toRestart
-    (
-        # Site 1: audiobook branch (cond_0), IJK engine, receiver = v2.
-        "    invoke-virtual {v2, v1}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setDataSource(Ljava/lang/String;)V\n"
-        "\n"
-        "    .line 551\n",
-        "    invoke-virtual {v2, v1}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setDataSource(Ljava/lang/String;)V\n"
-        "\n"
-        "    invoke-static {}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onEarlyTrackChange()V\n"
-        "\n"
-        "    .line 551\n",
-    ),
-    (
-        # Site 2: music branch (cond_2), IJK engine, receiver = v0.
-        "    invoke-virtual {v0, v1}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setDataSource(Ljava/lang/String;)V\n"
-        "\n"
-        "    .line 528\n",
-        "    invoke-virtual {v0, v1}, Ltv/danmaku/ijk/media/player/IjkMediaPlayer;->setDataSource(Ljava/lang/String;)V\n"
-        "\n"
-        "    invoke-static {}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onEarlyTrackChange()V\n"
-        "\n"
-        "    .line 528\n",
-    ),
-    (
-        # Site 3: music branch (cond_2), AOSP MediaPlayer engine, receiver = v4.
-        "    invoke-virtual {v4, v1}, Landroid/media/MediaPlayer;->setDataSource(Ljava/lang/String;)V\n"
-        "\n"
-        "    .line 535\n",
-        "    invoke-virtual {v4, v1}, Landroid/media/MediaPlayer;->setDataSource(Ljava/lang/String;)V\n"
-        "\n"
-        "    invoke-static {}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onEarlyTrackChange()V\n"
-        "\n"
-        "    .line 535\n",
-    ),
-]
-for i, (anchor, replacement) in enumerate(TO_RESTART_HOOKS, 1):
-    if anchor not in ps_src:
-        sys.exit(f"ERROR: Patch B5.2b anchor #{i} not found in PlayerService.smali "
-                 f"(setDataSource site in toRestart). The anchor expects an exact "
-                 f"match including the trailing .line marker.")
-    if replacement in ps_src:
-        continue  # idempotency: already patched
-    ps_src = ps_src.replace(anchor, replacement, 1)
+# All three setDataSource(String) calls in PlayerService.smali sit in
+# toRestart (audiobook IJK, music IJK, music MediaPlayer). Receiver registers
+# and .line numbers drift between builds, so the anchor matches any and the
+# count pins the site set.
+TO_RESTART_SITES = 3
+EARLY_TRACK_CHANGE_INVOKE = (
+    "    invoke-static {}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onEarlyTrackChange()V\n"
+)
+SET_DATA_SOURCE_RE = re.compile(
+    r"(    invoke-virtual \{v\d+, v\d+\}, L[\w/]+;->setDataSource\(Ljava/lang/String;\)V\n\n)"
+)
+if ps_src.count(EARLY_TRACK_CHANGE_INVOKE) != TO_RESTART_SITES:  # idempotency
+    ps_src, n = SET_DATA_SOURCE_RE.subn(
+        lambda m: m.group(1) + EARLY_TRACK_CHANGE_INVOKE + "\n", ps_src)
+    if n != TO_RESTART_SITES:
+        sys.exit(f"ERROR: Patch B5.2b expected {TO_RESTART_SITES} setDataSource sites "
+                 f"in PlayerService.smali, found {n}.")
 with open(ps_path, 'w') as f:
     f.write(ps_src)
 print(f"  Patch B5.2b: PlayerService.toRestart × 3 setDataSource sites → PlaybackStateBridge.onEarlyTrackChange")
@@ -2355,42 +2321,24 @@ print(f"  Patch B5.2b: PlayerService.toRestart × 3 setDataSource sites → Play
 # right after) and one at the end of the normal-prepare branch. Hook both
 # so duration capture works on every prepare regardless of which branch
 # runs.
-PLAYER_PREPARED_TAIL_HOOKS = [
-    (
-        # Site 1: shutdown-restore branch — followed by `.line 982` marker.
-        "    .line 981\n"
-        "    iput-boolean v5, p0, Lcom/innioasis/y1/service/PlayerService;->playerIsPrepared:Z\n"
-        "\n"
-        "    .line 982\n",
-        "    .line 981\n"
-        "    iput-boolean v5, p0, Lcom/innioasis/y1/service/PlayerService;->playerIsPrepared:Z\n"
-        "\n"
-        "    invoke-static {}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onPlayerPreparedTail()V\n"
-        "\n"
-        "    .line 982\n",
-    ),
-    (
-        # Site 2: normal-prepare branch — followed by `return-void` at method end.
-        "    .line 1035\n"
-        "    iput-boolean v5, p0, Lcom/innioasis/y1/service/PlayerService;->playerIsPrepared:Z\n"
-        "\n"
-        "    return-void\n",
-        "    .line 1035\n"
-        "    iput-boolean v5, p0, Lcom/innioasis/y1/service/PlayerService;->playerIsPrepared:Z\n"
-        "\n"
-        "    invoke-static {}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onPlayerPreparedTail()V\n"
-        "\n"
-        "    return-void\n",
-    ),
-]
-for i, (anchor, replacement) in enumerate(PLAYER_PREPARED_TAIL_HOOKS, 1):
-    if anchor not in ps_src:
-        sys.exit(f"ERROR: Patch B5.2c anchor #{i} not found in PlayerService.smali "
-                 f"(playerIsPrepared:=true site in playerPrepared). The anchor "
-                 f"expects an exact match including the .line markers.")
-    if replacement in ps_src:
-        continue  # idempotency: already patched
-    ps_src = ps_src.replace(anchor, replacement, 1)
+#
+# Both sites write v5; the other playerIsPrepared writers (restartPlay,
+# setPlayerIsPrepared) use v1 / p1, so the register plus the count pin
+# exactly these two without depending on .line numbers.
+PLAYER_PREPARED_SITES = 2
+PREPARED_TAIL_INVOKE = (
+    "    invoke-static {}, Lcom/koensayr/y1/playback/PlaybackStateBridge;->onPlayerPreparedTail()V\n"
+)
+PREPARED_FLAG_SET = (
+    "    iput-boolean v5, p0, Lcom/innioasis/y1/service/PlayerService;->playerIsPrepared:Z\n"
+    "\n"
+)
+if ps_src.count(PREPARED_TAIL_INVOKE) != PLAYER_PREPARED_SITES:  # idempotency
+    n = ps_src.count(PREPARED_FLAG_SET)
+    if n != PLAYER_PREPARED_SITES:
+        sys.exit(f"ERROR: Patch B5.2c expected {PLAYER_PREPARED_SITES} playerIsPrepared:=true "
+                 f"sites in PlayerService.smali (playerPrepared), found {n}.")
+    ps_src = ps_src.replace(PREPARED_FLAG_SET, PREPARED_FLAG_SET + PREPARED_TAIL_INVOKE + "\n")
 with open(ps_path, 'w') as f:
     f.write(ps_src)
 print(f"  Patch B5.2c: PlayerService.playerPrepared × 2 playerIsPrepared:=true sites → PlaybackStateBridge.onPlayerPreparedTail")

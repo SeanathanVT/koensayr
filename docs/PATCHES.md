@@ -536,7 +536,7 @@ PASSTHROUGH 0x46 PAUSE              (CT → Y1, AV/C wire)
 
 Row 200 (`KEY_PLAYCD → MEDIA_PLAY`) is unchanged. CTs that send `PASSTHROUGH 0x44 PLAY` (the older toggle convention) continue to route through `PlayControllerReceiver.cond_play_strict` (`if isPlaying: playOrPause() else play(true)` — discrete-with-toggle-fallback), preserving the existing toggle UX for those CTs.
 
-**MD5s:** Stock `366670c4f944150bd657d9377839463a` (identical across firmware 3.0.2 and 3.0.7) → Output `dfd9afd58e94c38fc6f92592674b4ef1`. `KNOWN_AVRCP_KL_MD5S` in the patcher maps each known firmware build to its expected stock MD5; a future build that diverges (e.g. Innioasis ships an updated AVRCP.kl with a different layout) gets a clean MD5-mismatch report rather than silent miscompare.
+**MD5s:** Stock `366670c4f944150bd657d9377839463a` (identical across firmware 3.0.2, 3.0.7 and 3.1.2) → Output `dfd9afd58e94c38fc6f92592674b4ef1`. `KNOWN_AVRCP_KL_MD5S` in the patcher maps each known firmware build to its expected stock MD5; a future build that diverges (e.g. Innioasis ships an updated AVRCP.kl with a different layout) gets a clean MD5-mismatch report rather than silent miscompare.
 
 ---
 
