@@ -82,7 +82,7 @@ trampoline chain reference.
 cd src/Y1Bridge && ./gradlew --stop && ./gradlew assembleDebug
 ```
 
-Output: `app/build/outputs/apk/debug/app-debug.apk` (~5-10 KB). `apply.bash
+Output: `app/build/outputs/apk/debug/app-debug.apk` (~850 KB, mostly bundled Kotlin stdlib classes). `apply.bash
 --avrcp` copies it to `/system/app/Y1Bridge.apk` at flash time.
 
 Source is tiny — three files total:
