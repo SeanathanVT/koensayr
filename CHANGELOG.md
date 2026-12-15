@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 ### Added
-- Stock firmware v3.1.2 support. `KNOWN_FIRMWARES` enrols the new build and `patch_y1_apk.py` accepts its stock music APK. The MediaTek BT stack, `AVRCP.kl`, and the Bluetooth config files are byte-identical to 3.0.2 / 3.0.7, so `--avrcp` and `--bluetooth` apply unchanged. The `PlayerService` hooks (B5.2a/b/c) no longer depend on `.line` numbers or receiver registers, which shift in 3.1.2. 3.1.2's `rom.zip` nests its images under `firmware/`; the bash finds `system.img` at either level.
+- Stock firmware v3.1.2 support. `KNOWN_FIRMWARES` enrols the new build and `patch_y1_apk.py` accepts its stock music APK. The MediaTek BT stack, `AVRCP.kl`, and the Bluetooth config files are byte-identical to 3.0.2 / 3.0.7, so `--avrcp` and `--bluetooth` apply unchanged. The `PlayerService` hooks (B5.2a/b/c) no longer depend on `.line` numbers or receiver registers, which shift in 3.1.2. 3.1.2's `rom.zip` nests its images under `firmware/` and ships `system.img` 5,347 bytes short of its ext4 size (trailing zeros stripped); the bash finds `system.img` at either level and zero-pads it to the superblock size before mounting.
 
 ## [2.4.0] - 2026-05-22
 ### Fixed

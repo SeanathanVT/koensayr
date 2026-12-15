@@ -528,6 +528,14 @@ if [[ "$FLAG_ANY_SYSTEM_PATCH" == true ]]; then
     echo "ERROR: failed to copy system.img to ${dst} (disk full? read-only artifacts dir?)" >&2
     exit 1
   fi
+  # Some builds (3.1.2) ship system.img with its trailing zero bytes stripped;
+  # the kernel refuses to mount ext4 larger than its device, so zero-pad to the
+  # superblock size (s_blocks_count_lo << (10 + s_log_block_size)).
+  fs_bytes=$(( $(od -An -t u4 -j 1028 -N 4 "$dst") << (10 + $(od -An -t u4 -j 1048 -N 4 "$dst")) ))
+  if (( $(stat -c %s "$dst") < fs_bytes )); then
+    echo "Padding system.img to its ext4 size (${fs_bytes} bytes).."
+    truncate -s "$fs_bytes" "$dst"
+  fi
   echo "Mounting working copy of system.img.."
   if [[ ! -d "${PATH_MOUNT}" ]]; then
     sudo mkdir -p "${PATH_MOUNT}"

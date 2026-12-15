@@ -93,7 +93,7 @@ Known stock firmwares recognised by `KNOWN_FIRMWARES` in the bash. Add a row (sa
 
 The MediaTek BT stack (`bin/mtkbt`, `lib/libextavrcp*.so`, `lib/libaudio.a2dp.default.so`, `app/MtkBt.odex`) is byte-identical across 3.0.2, 3.0.7 and 3.1.2, as are `usr/keylayout/AVRCP.kl` and the `etc/bluetooth/*.conf` files — every native patch in `--avrcp` / `--bluetooth` applies unchanged. Only the music APK differs (resource-ID shifts, a few additions in `Y1Repository`, and in 3.1.2 a reworked `PlayerService.toRestart`), and `patch_y1_apk.py`'s smali anchors handle all three builds.
 
-Stock sizes: 3.0.2 `rom.zip` 259,502,414 bytes (raw `system.img` inside); 3.0.7 `rom.zip` 189,791,144 bytes (sparse `system.img` inside, auto-de-sparsed via `simg2img`). Both `system.img`s expand to 681,574,400 bytes raw ext4. `boot.img` 4,706,304 bytes on both. 3.1.2 `rom.zip` 289,543,590 bytes, images under `firmware/` (the bash locates `system.img` at either level); its raw `system.img` is 681,560,861 bytes and `boot.img` 6,291,456 bytes.
+Stock sizes: 3.0.2 `rom.zip` 259,502,414 bytes (raw `system.img` inside); 3.0.7 `rom.zip` 189,791,144 bytes (sparse `system.img` inside, auto-de-sparsed via `simg2img`). Both `system.img`s expand to 681,574,400 bytes raw ext4. `boot.img` 4,706,304 bytes on both. 3.1.2 `rom.zip` 289,543,590 bytes, images under `firmware/` (the bash locates `system.img` at either level); its raw `system.img` is 681,560,861 bytes, 5,347 short of the 681,566,208 its superblock declares (trailing zeros stripped), so the bash zero-pads it before mounting; `boot.img` is 6,291,456 bytes.
 
 ## Requirements
 
