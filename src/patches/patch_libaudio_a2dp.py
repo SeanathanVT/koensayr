@@ -160,10 +160,10 @@ def main():
 
     print(f"\nOutput: {output_path}  ({len(data):,} bytes)")
     print(f"MD5:    {output_md5}  {out_tag}")
-    print(f"\nDeploy:")
+    print("\nDeploy:")
     print(f"  adb push {output_path} /system/lib/libaudio.a2dp.default.so")
-    print(f"  adb shell chmod 644 /system/lib/libaudio.a2dp.default.so")
-    print(f"  adb reboot")
+    print("  adb shell chmod 644 /system/lib/libaudio.a2dp.default.so")
+    print("  adb reboot")
 
     if output_md5_mismatch and not args.skip_md5:
         print("\nERROR: output MD5 doesn't match expected. Output was written but"

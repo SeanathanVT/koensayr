@@ -418,11 +418,11 @@ def main() -> None:
 
     print(f"\nOutput: {output_path}  ({len(data):,} bytes)")
     print(f"MD5:    {output_md5}  {out_tag}")
-    print(f"\nDeploy:")
+    print("\nDeploy:")
     print(f"  adb push {output_path} /system/lib/libextavrcp_jni.so")
-    print(f"  adb shell chmod 644 /system/lib/libextavrcp_jni.so")
-    print(f"  adb reboot")
-    print(f"  logcat | grep -E 'CMD_FRAME_IND|registerNotificationInd|cardinality|Y1Patch'")
+    print("  adb shell chmod 644 /system/lib/libextavrcp_jni.so")
+    print("  adb reboot")
+    print("  logcat | grep -E 'CMD_FRAME_IND|registerNotificationInd|cardinality|Y1Patch'")
 
     if output_md5_mismatch and not args.skip_md5:
         print("\nERROR: output MD5 doesn't match expected. Output was written but"

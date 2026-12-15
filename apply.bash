@@ -345,7 +345,7 @@ patch_in_place_bytes() {
   local mount_rel="$1"
   local script="$2"
   local mode="${3:-644}"
-  local stage_dir="${PATH_TMP_STAGE}/$(basename "${mount_rel}")"
+  local stage_dir="${PATH_TMP_STAGE}/${mount_rel##*/}"
   local stock="${stage_dir}/stock"
   local patched="${stage_dir}/patched"
 
@@ -374,7 +374,7 @@ patch_in_place_bytes() {
 # Runs from src/patches/ so apktool.jar cache + output APK land there.
 patch_in_place_y1_apk() {
   local mount_rel="$1"
-  local stage_dir="${PATH_TMP_STAGE}/$(basename "${mount_rel}")"
+  local stage_dir="${PATH_TMP_STAGE}/${mount_rel##*/}"
   local stock="${stage_dir}/stock.apk"
   local patched="${PATH_SCRIPT_DIR}/src/patches/output/com.innioasis.y1_${VERSION_FIRMWARE}-patched.apk"
 

@@ -32,7 +32,6 @@ MTKCLIENT_REPO="https://github.com/bkerler/mtkclient.git"
 MTKCLIENT_REF="v2.1.4.1"
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
-TOOLS_DIR="$(pwd)"
 
 # --- prereq checks ---------------------------------------------------------
 

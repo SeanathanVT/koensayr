@@ -37,8 +37,15 @@ Usage:
     python3 patch_y1_apk.py [--skip-md5] [--clean-staging] <apk>
 """
 
-import os, sys, re, shutil, subprocess, urllib.request, zipfile
-import argparse, hashlib
+import os
+import sys
+import re
+import shutil
+import subprocess
+import urllib.request
+import zipfile
+import argparse
+import hashlib
 import glob
 import logging
 from collections import Counter
@@ -345,7 +352,7 @@ print(f"\n[1/4] Resolving apktool {APKTOOL_VERSION}...")
 ensure_apktool()
 
 # -- Step 2: Unpack APK -------------------------------------------------------
-print(f"\n[2/4] Unpacking APK with apktool...")
+print("\n[2/4] Unpacking APK with apktool...")
 os.makedirs(STAGING_DIR, exist_ok=True)
 if args.clean_staging and os.path.exists(STAGING_DIR):
     print(f"      --clean-staging: wiping {STAGING_DIR}")
@@ -358,7 +365,7 @@ run([java, *APKTOOL_JVM_FLAGS, "-jar", APKTOOL_JAR, "d", "--no-res", "-f",
 print(f"      Unpacked to {UNPACKED_DIR}/")
 
 # -- Step 3: Apply smali patches ----------------------------------------------
-print(f"\n[3/4] Patching smali files...")
+print("\n[3/4] Patching smali files...")
 
 # ============================================================
 # Patch A: ArtistsActivity.smali
@@ -1315,7 +1322,7 @@ print(
 # Two parts: emit the new smali (apktool picks it up at DEX reassembly)
 # and inject `registerReceiver(...)` at Y1Application.onCreate's tail.
 
-print(f"\nPatch B3: PappSetReceiver in music app")
+print("\nPatch B3: PappSetReceiver in music app")
 
 PAPP_RECEIVER_SMALI_BODY = """\
 .class public Lcom/koensayr/PappSetReceiver;
@@ -1503,7 +1510,7 @@ print("  Patch B3: Y1Application.onCreate registers PappSetReceiver")
 # GC'd. Y1Application.onCreate calls sendNow() once at registration to
 # seed y1-track-info.
 
-print(f"\nPatch B4: PappStateBroadcaster in music app")
+print("\nPatch B4: PappStateBroadcaster in music app")
 
 PAPP_BROADCASTER_SMALI_BODY = """\
 .class public Lcom/koensayr/PappStateBroadcaster;
@@ -1699,7 +1706,7 @@ print(f"  Wrote {PAPP_BROADCASTER_SMALI}{' (+2 entry traces; --debug)' if DEBUG_
 #     sendNow() — also calls TrackInfoWriter.setPapp so the music-app file
 #       reflects Repeat/Shuffle changes immediately.
 
-print(f"\nPatch B5: in-app y1-track-info production (music app is canonical writer)")
+print("\nPatch B5: in-app y1-track-info production (music app is canonical writer)")
 
 INJECT_ROOT = os.path.join(SCRIPT_DIR, "inject")
 
@@ -2154,7 +2161,7 @@ if OLD_SET_PLAY_VALUE_HEAD not in static_src:
 static_src = static_src.replace(OLD_SET_PLAY_VALUE_HEAD, NEW_SET_PLAY_VALUE_HEAD, 1)
 with open(static_path, 'w') as f:
     f.write(static_src)
-print(f"  Patch B5.1: Static.setPlayValue → PlaybackStateBridge.onPlayValue")
+print("  Patch B5.1: Static.setPlayValue → PlaybackStateBridge.onPlayValue")
 
 # -- Patch B5.2: hook PlayerService listener lambdas --------------------------
 # Six prepends — three per engine (IJK + MediaPlayer). Each lambda has a stable
@@ -2209,7 +2216,7 @@ for lname, callback in PATCH_B5_LAMBDA_HOOKS:
 
 with open(ps_path, 'w') as f:
     f.write(ps_src)
-print(f"  Patch B5.2: PlayerService 6 listener lambdas → PlaybackStateBridge")
+print("  Patch B5.2: PlayerService 6 listener lambdas → PlaybackStateBridge")
 
 # -- Patch B5.2t: track-change-blip suppression markers -----------------------
 # Hook restartPlay(Z) / autoSwitch() / nextSong() / prevSong() entries to call
@@ -2252,7 +2259,7 @@ for sig, locals_n, label in PATCH_B5_2T_HOOKS:
 
 with open(ps_path, 'w') as f:
     f.write(ps_src)
-print(f"  Patch B5.2t: PlayerService restartPlay/autoSwitch/nextSong/prevSong → markTrackChange")
+print("  Patch B5.2t: PlayerService restartPlay/autoSwitch/nextSong/prevSong → markTrackChange")
 
 # -- Patch B5.2a: hook PlayerService.setCurrentPosition (seek edge) -----------
 # The music app doesn't register OnSeekCompleteListener on either engine, so
@@ -2276,7 +2283,7 @@ if n != 1:
     sys.exit("ERROR: Patch B5.2a anchor not found in PlayerService.smali (setCurrentPosition header).")
 with open(ps_path, 'w') as f:
     f.write(ps_src)
-print(f"  Patch B5.2a: PlayerService.setCurrentPosition → PlaybackStateBridge.onSeek")
+print("  Patch B5.2a: PlayerService.setCurrentPosition → PlaybackStateBridge.onSeek")
 
 # -- Patch B5.2b: pre-emit TRACK_CHANGED before prepareAsync completes --------
 # PlayerService.toRestart() has three setDataSource(newPath) sites
@@ -2305,7 +2312,7 @@ if ps_src.count(EARLY_TRACK_CHANGE_INVOKE) != TO_RESTART_SITES:  # idempotency
                  f"in PlayerService.smali, found {n}.")
 with open(ps_path, 'w') as f:
     f.write(ps_src)
-print(f"  Patch B5.2b: PlayerService.toRestart × 3 setDataSource sites → PlaybackStateBridge.onEarlyTrackChange")
+print("  Patch B5.2b: PlayerService.toRestart × 3 setDataSource sites → PlaybackStateBridge.onEarlyTrackChange")
 
 # -- Patch B5.2c: hook PlayerService.playerPrepared() tail ------------------
 # Fires PlaybackStateBridge.onPlayerPreparedTail() after each
@@ -2340,7 +2347,7 @@ if ps_src.count(PREPARED_TAIL_INVOKE) != PLAYER_PREPARED_SITES:  # idempotency
     ps_src = ps_src.replace(PREPARED_FLAG_SET, PREPARED_FLAG_SET + PREPARED_TAIL_INVOKE + "\n")
 with open(ps_path, 'w') as f:
     f.write(ps_src)
-print(f"  Patch B5.2c: PlayerService.playerPrepared × 2 playerIsPrepared:=true sites → PlaybackStateBridge.onPlayerPreparedTail")
+print("  Patch B5.2c: PlayerService.playerPrepared × 2 playerIsPrepared:=true sites → PlaybackStateBridge.onPlayerPreparedTail")
 
 # -- Patch B5.3: extend Y1Application.onCreate registration block -------------
 # Insert BEFORE the B4 PappStateBroadcaster registration so TrackInfoWriter is
@@ -2451,7 +2458,7 @@ if OLD_PAPP_BCAST_TAIL not in papp_bcast_src:
 papp_bcast_src = papp_bcast_src.replace(OLD_PAPP_BCAST_TAIL, NEW_PAPP_BCAST_TAIL, 1)
 with open(papp_broadcaster_path, 'w') as f:
     f.write(papp_bcast_src)
-print(f"  Patch B5.4: PappStateBroadcaster.sendNow → also TrackInfoWriter.setPapp + playstatechanged")
+print("  Patch B5.4: PappStateBroadcaster.sendNow → also TrackInfoWriter.setPapp + playstatechanged")
 
 # -- Patch B5.5: hook MusicPlayerActivity onResume/onPause for UI refresh ----
 # Track the currently visible Now Playing screen so PappStateBroadcaster can
@@ -2598,7 +2605,7 @@ if "refreshRepeatShuffleUi" not in mpa_src:
     mpa_src = mpa_src.rstrip() + MPA_REFRESH_PAPP_INJECT + "\n"
 with open(mpa_path, 'w') as f:
     f.write(mpa_src)
-print(f"  Patch B5.5: MusicPlayerActivity onResume/onPause + refreshRepeatShuffleUi → NowPlayingRefresher")
+print("  Patch B5.5: MusicPlayerActivity onResume/onPause + refreshRepeatShuffleUi → NowPlayingRefresher")
 
 
 # ============================================================
@@ -2638,7 +2645,7 @@ for src_rel, dst_rel in PATCH_B6_INJECT_FILES:
 # Hash each patched smali file. These hashes are deterministic regardless of
 # Java version or apktool reassembly behavior, so they reliably indicate
 # whether the smali edits succeeded.
-print(f"\nPatched smali file md5s (deterministic — same across machines):")
+print("\nPatched smali file md5s (deterministic — same across machines):")
 PATCHED_SMALI_FILES = [
     ARTISTS_SMALI, ALBUMS_SMALI, REPO_SMALI,
     PLAY_CONTROLLER_RECEIVER_SMALI, BASE_ACTIVITY_SMALI,
@@ -2666,7 +2673,7 @@ for rel in PATCHED_SMALI_FILES:
         print(f"  {rel}: MISSING")
 
 # -- Step 4: Reassemble DEX with apktool -------------------------------------
-print(f"\n[4/4] Reassembling smali -> DEX (this takes ~30 seconds)...")
+print("\n[4/4] Reassembling smali -> DEX (this takes ~30 seconds)...")
 # apktool builds smali->DEX first, then tries aapt for resources.
 # Since we decoded with --no-res, the aapt step fails -- but the DEX
 # is already built by that point. We ignore the exit code intentionally.

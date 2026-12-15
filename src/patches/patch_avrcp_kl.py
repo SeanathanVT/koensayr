@@ -28,7 +28,6 @@ diverges gets a clean MD5-mismatch report rather than silent miscompare.
 
 import argparse
 import hashlib
-import os
 import sys
 from pathlib import Path
 
@@ -118,7 +117,7 @@ def main():
         known = ", ".join(f"{m}={v}" for m, v in KNOWN_AVRCP_KL_MD5S.items())
         print(f"ERROR: input MD5 {input_md5} doesn't match any known stock AVRCP.kl")
         print(f"       Known: {known}")
-        print(f"       Pass --skip-md5 to bypass (diagnostic use only).")
+        print("       Pass --skip-md5 to bypass (diagnostic use only).")
         sys.exit(1)
 
     ok, results = verify(data, "before")
