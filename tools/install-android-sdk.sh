@@ -18,7 +18,7 @@ src/Y1Bridge/ via Gradle; needed only for the --avrcp flag.
 Detects existing \$ANDROID_HOME and short-circuits; otherwise
 downloads Google's pinned commandline-tools archive into
 tools/android-sdk/, accepts licenses, and installs platforms;android-34
-+ build-tools;34.0.0 + platform-tools.
++ build-tools;36.0.0 + platform-tools.
 
 Always writes:
   - src/Y1Bridge/local.properties (sdk.dir=…) — Gradle reads this
@@ -44,7 +44,7 @@ CMDLINE_TOOLS_BUILD="14742923"
 
 # Component versions to install (bump alongside src/Y1Bridge/app/build.gradle).
 ANDROID_PLATFORM="android-34"
-BUILD_TOOLS_VERSION="34.0.0"
+BUILD_TOOLS_VERSION="36.0.0"
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 TOOLS_DIR="$(pwd)"

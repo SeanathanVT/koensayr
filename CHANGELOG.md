@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ### Added
 - Stock firmware v3.1.2 support. Bluetooth patches apply unchanged; the music-app patches are updated for 3.1.2's code changes, and its repackaged `rom.zip` layout is handled automatically.
 
+### Changed
+- Y1Bridge builds natively on aarch64 Linux (AGP 9.5.3, Gradle 9.9.4, build-tools 36.0.0).
+
 ## [2.4.0] - 2026-05-22
 ### Fixed
 - Broader head-unit coverage for live metadata. Continuous notifications across track, play-state, position, and repeat/shuffle edges; head units detect each new track even when titles repeat; clean subscription state on every fresh connection.
