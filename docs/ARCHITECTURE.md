@@ -42,7 +42,7 @@ The trampolines call these directly. No new IPC, no Java surgery for the core ha
 
 ## Lower BT profile stack (A2DP / AVDTP / AVCTP / GAVDP)
 
-AVRCP doesn't run in a vacuum. It rides on AVCTP, which rides on L2CAP. Audio rides on A2DP, which rides on AVDTP, which is signalled via GAVDP, which rides on L2CAP. All four lower profiles are implemented in a single MediaTek "BlueAngel" daemon (`/system/bin/mtkbt`). A handful of `.so` files surround it as adapters / shims / userspace plumbing. There is no separate `libavctp.so` / `libavdtp.so` / `libgavdp.so`; everything from L2CAP up through AVRCP TG lives inside `mtkbt`.
+AVRCP doesn't run in a vacuum. It rides on AVCTP, which rides on L2CAP. Audio rides on A2DP, which rides on AVDTP, which is signaled via GAVDP, which rides on L2CAP. All four lower profiles are implemented in a single MediaTek "BlueAngel" daemon (`/system/bin/mtkbt`). A handful of `.so` files surround it as adapters / shims / userspace plumbing. There is no separate `libavctp.so` / `libavdtp.so` / `libgavdp.so`; everything from L2CAP up through AVRCP TG lives inside `mtkbt`.
 
 ### Where each profile lives
 
@@ -185,7 +185,7 @@ These are the spec-conformance deviations that affect AVRCP-1.3-class controller
 | 3 | **Per-attribute size cap in `…send_get_element_attributes_rsp`** | AVRCP 1.3 §5.3.1 Table 5.24 places no per-attribute byte cap; TG fragments via §5.5 if total response doesn't fit. | `libextavrcp.so:0x2188` enforces a 511-byte per-attribute hard cap and emits `[BT][AVRCP][ERR] too large attr_index:%d` then drops the attribute on overflow. The music app's `TrackInfoWriter.putUtf8Padded` caps each string attribute at 240 B (codepoint-safe) before it lands in `y1-track-info`, well below the OEM 511 limit, so the silent-drop branch never fires for content we ship. |
 | 4 | **AVCTP transaction-label management** | AVCTP 1.2 §6.1.1: TG response transaction label must match the inbound COMMAND label (4-bit field at byte 0 high nibble of the Non-Fragmented AVCTP Message header). | mtkbt routes `transId` from `conn[17]` into every response builder, but the response builders (`…send_*_rsp`) are responsible for stamping it into byte 5 of the IPC frame. This appears correct for everything we've shipped — flagged here for completeness, no observed deviation. |
 
-The complete cross-profile dependency table (state files, broadcasts, IBinder fields, etc.) lives in the "Cross-component state dependencies" section near the bottom of this doc. The four entries above are the spec-conformance deviations specifically; the table at the bottom catalogues runtime state crossings.
+The complete cross-profile dependency table (state files, broadcasts, IBinder fields, etc.) lives in the "Cross-component state dependencies" section near the bottom of this doc. The four entries above are the spec-conformance deviations specifically; the table at the bottom catalogs runtime state crossings.
 
 ---
 
@@ -638,7 +638,7 @@ send_rsp(conn, 0, idx=5, total=7, attr=0x06, len, "Rock");           // accumula
 send_rsp(conn, 0, idx=6, total=7, attr=0x07, len, "180000");         // (idx+1==total) → EMIT
 ```
 
-Per AVRCP 1.3 §5.3.1 Table 5.24 a missing attribute is signalled by `AttributeValueLength=0` — `TrackInfoWriter` writes empty UTF-8 string slots when the underlying tag is absent (e.g., a flat audio file with no Genre tag), strlen returns 0, and the response builder packs an attribute header with no value bytes for that entry.
+Per AVRCP 1.3 §5.3.1 Table 5.24 a missing attribute is signaled by `AttributeValueLength=0` — `TrackInfoWriter` writes empty UTF-8 string slots when the underlying tag is absent (e.g., a flat audio file with no Genre tag), strlen returns 0, and the response builder packs an attribute header with no value bytes for that entry.
 
 **One** msg=540 IPC frame outbound containing all seven attributes.
 

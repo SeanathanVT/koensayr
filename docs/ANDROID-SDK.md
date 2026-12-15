@@ -20,7 +20,7 @@ It will:
    - Write `sdk.dir=<path>` into `src/Y1Bridge/local.properties` so Gradle finds the SDK without `ANDROID_HOME` in your shell.
    - Write `tools/android-sdk-env.sh` (sourceable). Contains `export ANDROID_HOME=…; export PATH=…:cmdline-tools/latest/bin:platform-tools`. Source it (`source tools/android-sdk-env.sh`) when you want `adb` / `sdkmanager` on PATH for interactive shell use. Gradle doesn't need this — it reads `local.properties` directly.
 
-Disk: ~1.5–2 GB. Network: ~1.7 GB total. JDK 17+ is a prereq (the script bails early with install instructions if it's missing).
+Disk: ~1.5–2 GB. Network: ~1.7 GB total. JDK 17+ is a prereq (the script bails early with install instructions if it's missing). With the pinned AGP 9.2.0, `assembleDebug` fails on aarch64 Linux (`Daemon startup failed`) because that release's AAPT2 is x86-64 only on Linux; AGP 9.5.0+ includes a native `linux_arm64` AAPT2.
 
 The two outputs serve different consumers:
 

@@ -723,7 +723,7 @@ print(f"  Patch B: AlbumsActivity -- initView reads {ARTIST_INTENT_KEY!r} and fi
 # Dalvik's verifier throws IllegalAccessError at class load time.
 #
 # The Kotlin-generated accessor access$getSongDao$p exists but exhibits
-# unreliable NoSuchMethodError behaviour on this device's old Dalvik (API 17).
+# unreliable NoSuchMethodError behavior on this device's old Dalvik (API 17).
 #
 # Simplest fix: change the field to `public final` (access_flags=0x11).
 # The field is internal to a private system app, so no security implication.
@@ -959,7 +959,7 @@ play_receiver_src = play_receiver_src.replace(OLD_PLAY_BRANCH, NEW_PLAY_BRANCH, 
 # Surfaces "Y1Patch" tag entries on `adb logcat -s Y1Patch:*` whenever the
 # instrumented method runs. Each injection sits at the very top of the method
 # body (right after `.locals N`), so v0/v1 are guaranteed-uninitialized
-# scratch — no save/restore needed. The original method body re-initialises
+# scratch — no save/restore needed. The original method body re-initializes
 # v0/v1 before using them, so the diagnostic is invisible to the rest of the
 # code apart from the constant-time Log.d call.
 def _inject_log_d(smali, method_signature_re, msg):
@@ -1065,7 +1065,7 @@ if DEBUG_LOGGING:
 # device's KeyMap. We early-return FALSE on those keycodes for repeatCount==0
 # (so they propagate to AudioService → PlayControllerReceiver Patch E discrete
 # arms) and TRUE on repeatCount>0 (silent consume — defangs framework
-# InputDispatcher::synthesizeKeyRepeatLocked synthesised repeats that drove
+# InputDispatcher::synthesizeKeyRepeatLocked synthesized repeats that drove
 # the "stuck fast-forwarding" symptom). Full rationale + side-effects
 # (hardware NEXT/PREV touch buttons lose long-press FF/RW) in
 # docs/PATCHES.md Patch H section.
@@ -1688,7 +1688,7 @@ print(f"  Wrote {PAPP_BROADCASTER_SMALI}{' (+2 entry traces; --debug)' if DEBUG_
 # Existing-file edits (smali prepends, no logic replacement):
 #   smali_classes2/com/innioasis/y1/utils/Static.smali
 #     setPlayValue(II)V — prepend invoke-static PlaybackStateBridge.onPlayValue
-#       (canonical state-edge entry per docs/RECON-MUSIC-APP-HOOKS.md §2)
+#       (canonical state-edge entry)
 #   smali/com/innioasis/y1/service/PlayerService.smali
 #     six listener lambdas (initPlayer$lambda-{10,11,12} for IJK,
 #       initPlayer2$lambda-{13,14,15} for android.media.MediaPlayer)
@@ -2030,7 +2030,7 @@ DBG_VALUE_PATCHES_PLAYBACKSTATEBRIDGE = [
     # no matching wakePlayStateChanged = suppression fired). .locals 8 because
     # the host method uses v3..v7 for the track-change blip-suppression cmp-long
     # check. Our debug prelude clobbers v0..v2 only, which the host method
-    # re-initialises with const/4 v0, 0x1 right after.
+    # re-initializes with const/4 v0, 0x1 right after.
     (
         ".method public static onPlayValue(II)V\n"
         "    .locals 8\n"
@@ -2162,8 +2162,7 @@ print(f"  Patch B5.1: Static.setPlayValue → PlaybackStateBridge.onPlayValue")
 # invoke-static checkNotNullParameter). We anchor on the first three lines to
 # uniquely identify each lambda even though the body varies.
 #
-# Lambda identity (verified via $r8$lambda$* accessor chain — see
-# docs/RECON-MUSIC-APP-HOOKS.md §3):
+# Lambda identity (verified via the $r8$lambda$* accessor chain):
 #   initPlayer$lambda-10  → IjkMediaPlayer OnCompletionListener
 #   initPlayer$lambda-11  → IjkMediaPlayer OnPreparedListener
 #   initPlayer$lambda-12  → IjkMediaPlayer OnErrorListener
@@ -2345,7 +2344,7 @@ print(f"  Patch B5.2c: PlayerService.playerPrepared × 2 playerIsPrepared:=true 
 
 # -- Patch B5.3: extend Y1Application.onCreate registration block -------------
 # Insert BEFORE the B4 PappStateBroadcaster registration so TrackInfoWriter is
-# initialised by the time sendNow() runs (sendNow → B5.4 setPapp → flushLocked
+# initialized by the time sendNow() runs (sendNow → B5.4 setPapp → flushLocked
 # would no-op if mFilesDir was null). New order:
 #   B3 receiver register → B5 (TrackInfoWriter init + observers) → B4 broadcaster
 with open(y1app_path, 'r') as f:

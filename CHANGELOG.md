@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 ### Added
-- Stock firmware v3.1.2 support. `KNOWN_FIRMWARES` enrols the new build and `patch_y1_apk.py` accepts its stock music APK. The MediaTek BT stack, `AVRCP.kl`, and the Bluetooth config files are byte-identical to 3.0.2 / 3.0.7, so `--avrcp` and `--bluetooth` apply unchanged. The `PlayerService` hooks (B5.2a/b/c) no longer depend on `.line` numbers or receiver registers, which shift in 3.1.2. 3.1.2's `rom.zip` nests its images under `firmware/` and ships `system.img` 5,347 bytes short of its ext4 size (trailing zeros stripped); the bash finds `system.img` at either level and zero-pads it to the superblock size before mounting.
+- Stock firmware v3.1.2 support. Bluetooth patches apply unchanged; the music-app patches are updated for 3.1.2's code changes, and its repackaged `rom.zip` layout is handled automatically.
 
 ## [2.4.0] - 2026-05-22
 ### Fixed
@@ -26,7 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [2.3.0] - 2026-05-16
 ### Added
-- Stock firmware v3.0.7 support. `KNOWN_FIRMWARES` enrols the new build; `patch_y1_apk.py` accepts both 3.0.2 and 3.0.7 stock music APKs. MediaTek BT stack binaries (`mtkbt`, `libextavrcp*.so`, `libaudio.a2dp.default.so`, `MtkBt.odex`) are byte-identical between the two builds — `--avrcp` and `--bluetooth` patches apply unchanged. The music APK differs (resource-ID shifts, additional methods in `Y1Repository`); every smali anchor in `patch_y1_apk.py` (literal-text + the `AlbumsActivity.initView` regex) handles both builds.
+- Stock firmware v3.0.7 support. `KNOWN_FIRMWARES` enrolls the new build; `patch_y1_apk.py` accepts both 3.0.2 and 3.0.7 stock music APKs. MediaTek BT stack binaries (`mtkbt`, `libextavrcp*.so`, `libaudio.a2dp.default.so`, `MtkBt.odex`) are byte-identical between the two builds — `--avrcp` and `--bluetooth` patches apply unchanged. The music APK differs (resource-ID shifts, additional methods in `Y1Repository`); every smali anchor in `patch_y1_apk.py` (literal-text + the `AlbumsActivity.initView` regex) handles both builds.
 
 ## [2.2.0] - 2026-05-16
 ### Changed
@@ -39,7 +39,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `T_charset` rejects `InformDisplayableCharacterSet` with AV/C `NOT_IMPLEMENTED` (spec-permissible per AVRCP 1.3 §5.2.7, Optional) — avoids a multi-second pre-subscription stall some Controllers exhibit.
 
 ### Added
-- `GetElementAttributes` synthesises a `PlayingTime` via a synchronous `MediaMetadataRetriever` fallback for responses that arrive before `prepareAsync` completes — Controllers no longer see "0:00 duration" on track transitions.
+- `GetElementAttributes` synthesizes a `PlayingTime` via a synchronous `MediaMetadataRetriever` fallback for responses that arrive before `prepareAsync` completes — Controllers no longer see "0:00 duration" on track transitions.
 - `--debug` build path (`KOENSAYR_DEBUG=1`): native `__android_log_print` injection in `libextavrcp_jni.so` plus smali-side instrumentation in the metadata pipeline. Release builds are byte-identical without the env var.
 - `tools/btlog-hci-extract.py` decodes `mtkbt`'s `btlog.bin` as AVRCP frames for offline trace inspection.
 
@@ -57,7 +57,7 @@ AVRCP 1.3 metadata + control pipeline over Bluetooth. A peer Controller now sees
 - Battery-status notifications with bucketed change-on-edge semantics.
 - Seek-bar propagation — the music app's in-UI seek lands on the CT's playhead immediately.
 - Bidirectional Repeat / Shuffle. CT and Y1 UI stay in sync without navigating away and back.
-- Discrete PASSTHROUGH routing (PLAY / PAUSE / STOP / NEXT / PREVIOUS) for CTs that don't tolerate toggle behaviour, plus PLAY-while-playing → pause-toggle for non-spec CTs.
+- Discrete PASSTHROUGH routing (PLAY / PAUSE / STOP / NEXT / PREVIOUS) for CTs that don't tolerate toggle behavior, plus PLAY-while-playing → pause-toggle for non-spec CTs.
 - A2DP stream survives pauses — AudioFlinger silence-timeout no longer tears down the AVDTP source.
 - Per-subscription notification gating (AVRCP 1.3 §5.4.2) — one INTERIM + one CHANGED per registration, matching spec-compliant TG semantics.
 - `Y1Bridge` Android service satisfies MtkBt's `bindService(MediaPlaybackService)` and answers synchronous queries from the music-app-owned state file.

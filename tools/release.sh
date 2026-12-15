@@ -153,9 +153,9 @@ fi
 
 # 6 — rewrite CHANGELOG first (the more-likely-to-fail step). If the regex
 # misses or anything else goes wrong, the apply.bash sed below never runs.
-# Also captures the [Unreleased] body for re-use as the commit + tag message.
+# Also captures the [Unreleased] body for reuse as the commit + tag message.
 #
-# Behaviour: rename [Unreleased] → [VERSION] - TODAY in place. Prior
+# Behavior: rename [Unreleased] → [VERSION] - TODAY in place. Prior
 # `## [...]` version sections are preserved. A new empty [Unreleased]
 # is NOT prepended — re-add one when the next batch of changes lands.
 RELEASE_BODY="$(mktemp)"

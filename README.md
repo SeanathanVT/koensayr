@@ -13,7 +13,7 @@
 - **AVRCP 1.3 metadata + control over Bluetooth** — peer Controller sees full track metadata, ms-precision playhead, track / battery notifications, and bidirectional Repeat / Shuffle. Spec-compliant AVRCP 1.3 TG.
 - **Investigation tooling** — diagnostic scripts (`@btlog` tap, dual-capture, post-root probe, gdbserver attach). Not invoked by the patch flow — see [Diagnostics](#diagnostics).
 
-Compatibility is defined by [`KNOWN_FIRMWARES`](#stock-firmware-manifest) in `apply.bash`; add a row to enrol a new build.
+Compatibility is defined by [`KNOWN_FIRMWARES`](#stock-firmware-manifest) in `apply.bash`; add a row to enroll a new build.
 
 ## Layout
 
@@ -21,7 +21,7 @@ The bash entry-point at the root dispatches into source trees under `src/`:
 
 - `apply.bash` — single entry point; flag-driven dispatch into the trees below
 - [`src/patches/`](src/patches/) — byte/smali patchers (`patch_*.py`); see [`src/patches/README.md`](src/patches/README.md) for the per-patcher table and [`docs/PATCHES.md`](docs/PATCHES.md) for byte-level detail
-- [`src/su/`](src/su/) — minimal setuid-root `su` for `--root` (~1-2 KB direct-syscall ARM-EABI ELF, no libc). Build via `cd src/su && make`
+- [`src/su/`](src/su/) — minimal setuid-root `su` for `--root` (sub-1 KB direct-syscall ARM-EABI ELF, no libc). Build via `cd src/su && make`
 - [`src/Y1Bridge/`](src/Y1Bridge/) — Android service app source for `Y1Bridge.apk` (consumed by `--avrcp`; hosts the Binder declaration MtkBt resolves to). Build via `cd src/Y1Bridge && ./gradlew --stop && ./gradlew assembleDebug`
 - [`src/btlog-dump/`](src/btlog-dump/) — `@btlog` abstract-socket reader (diagnostic; same toolchain as `src/su/`). Build via `cd src/btlog-dump && make`
 - `tools/` — setup, diagnostic, and release helpers
@@ -69,7 +69,7 @@ Run `./apply.bash --help` for full flag detail. Patchers can also be run standal
 
 ## Diagnostics
 
-Post-root tools for investigating AVRCP behaviour on hardware. None are invoked by the patch flow. Pre-req: `--root` flashed.
+Post-root tools for investigating AVRCP behavior on hardware. None are invoked by the patch flow. Pre-req: `--root` flashed.
 
 - **`@btlog` tap** — `src/btlog-dump/` (no-libc ARM ELF) + `tools/dual-capture.sh` (push + run + capture btlog & logcat) + `tools/btlog-parse.py` (decode framing).
 - **Post-root probe** — `tools/probe-postroot.sh` + `tools/probe-postroot-device.sh`. Enumerates PIE base, debug nodes, btsnoop paths, `getprop` keys, ptrace policy, abstract sockets.
@@ -83,7 +83,7 @@ Background on the failed alternatives these tools replace: [`docs/INVESTIGATION.
 
 ## Stock firmware manifest
 
-Known stock firmwares recognised by `KNOWN_FIRMWARES` in the bash. Add a row (same five-field schema) to enrol a new build.
+Known stock firmwares recognized by `KNOWN_FIRMWARES` in the bash. Add a row (same five-field schema) to enroll a new build.
 
 | Version | system.img (raw, extracted) | boot.img (in zip; not consumed since v1.7.0) | rom.zip (input) | Music APK basename in `app/` |
 |---|---|---|---|---|

@@ -1,6 +1,6 @@
 # Bluetooth profile-stack spec compliance
 
-Current spec compliance state across the Bluetooth profile stack the Y1 talks to peer Controllers (CTs) over. **AVRCP 1.3 is the primary target** — full ICS Table 7 scorecard with M/O accounting in §2 — because that's where most of the Y1's stock behaviour was non-conformant. **Adjacent profiles (A2DP, AVDTP, AVCTP, GAVDP) are in scope when their behaviour bleeds into AVRCP-level CT interop**, with targeted fixes per §9 rather than full per-profile compliance scoreboards. Per-CT empirical observations behind each design choice live in [`INVESTIGATION.md`](INVESTIGATION.md) "Hardware test history per CT".
+Current spec compliance state across the Bluetooth profile stack the Y1 talks to peer Controllers (CTs) over. **AVRCP 1.3 is the primary target** — full ICS Table 7 scorecard with M/O accounting in §2 — because that's where most of the Y1's stock behavior was non-conformant. **Adjacent profiles (A2DP, AVDTP, AVCTP, GAVDP) are in scope when their behavior bleeds into AVRCP-level CT interop**, with targeted fixes per §9 rather than full per-profile compliance scoreboards. Per-CT empirical observations behind each design choice live in [`INVESTIGATION.md`](INVESTIGATION.md) "Hardware test history per CT".
 
 For why we have a proxy at all, the current trampoline chain shape, and the calling conventions of the response builders we use, see [`ARCHITECTURE.md`](ARCHITECTURE.md). For per-patch byte-level reference, see [`PATCHES.md`](PATCHES.md).
 
@@ -257,7 +257,7 @@ Per change: a hardware capture against at least three CTs covering different pol
 
 For each CT, capture btlog+logcat with:
 ```
-./tools/dual-capture.sh /work/logs/dual-<ct>-<run>/
+./tools/dual-capture.sh logs/dual-<ct>-<run>/
 ```
 and verify:
 1. **No new NACKs.** msg=520 NOT_IMPLEMENTED count should drop to zero (or stay at zero).
@@ -274,7 +274,7 @@ The btlog parser (`tools/btlog-parse.py`) gives us full HCI command/event visibi
 | Risk | Likelihood | Mitigation |
 |---|---|---|
 | New PDU response builder has an arg convention not derivable from disassembly alone | Medium | Bisect via JNI in-tree caller (most builders are called by stock JNI somewhere even if Java stack never reaches them). Failing that, ship a no-op trampoline that returns NOT_IMPLEMENTED and watch CT behavior to confirm the CT was actually probing for that PDU. |
-| The 1 s PLAYBACK_POS_CHANGED cadence creates wakeup pressure | Low | T9's position-emit block runs only when file[792]==PLAYING and is driven by a 1 s `Handler.postDelayed` loop that's cancelled the moment playback pauses or stops. No timer fires while idle. Strict CTs subscribed for a longer interval are over-served (spec-permissible — `shall be emitted at this interval` defines a max-interval ceiling, not a min cadence floor). |
+| The 1 s PLAYBACK_POS_CHANGED cadence creates wakeup pressure | Low | T9's position-emit block runs only when file[792]==PLAYING and is driven by a 1 s `Handler.postDelayed` loop that's canceled the moment playback pauses or stops. No timer fires while idle. Strict CTs subscribed for a longer interval are over-served (spec-permissible — `shall be emitted at this interval` defines a max-interval ceiling, not a min cadence floor). |
 | LOAD #1 extension exhausts page-padding | Very low | 4020-byte cap is hard-asserted in the patcher; build fails before it can corrupt LOAD #2's GOT. Fallback: extend LOAD #2 padding. |
 | Trampoline blob shifts every PLT call beyond range | Low (Thumb b.w covers ±16 MB; trampolines and PLT are <0x10000 apart) | Verify `bl.w`/`b.w` reach in `_thumb2asm.py` self-test for each new emit site. |
 | AVRCP version negotiation: F1 patch sets MtkBt-internal version flag but our wire-shape PDU set is 1.3 | Low | F1 only flips the BlueAngel-internal flag to unblock 1.3+ command dispatch through MtkBt's Java layer. SDP record advertises AVRCP 1.3 (V1 patch) / AVCTP 1.2 (V2 patch). Per AVRCP 1.3 §6 (Service Discovery Interoperability Requirements) + ESR07 §2.1 / Erratum 4969, the served version is what CTs key against, and they negotiate a 1.3 dialogue — which is what we implement. |
@@ -291,9 +291,9 @@ Anything outside the AVRCP 1.3 spec proper (V13 + ESR07) is out of scope for thi
 
 ## 9. Lower BT profile stack
 
-AVRCP 1.3 sits on top of AVCTP, which rides L2CAP. A2DP rides AVDTP, signalled by GAVDP. All four lower profiles live in `mtkbt` (BlueAngel internal stack — see [`ARCHITECTURE.md`](ARCHITECTURE.md) "Lower BT profile stack").
+AVRCP 1.3 sits on top of AVCTP, which rides L2CAP. A2DP rides AVDTP, signaled by GAVDP. All four lower profiles live in `mtkbt` (BlueAngel internal stack — see [`ARCHITECTURE.md`](ARCHITECTURE.md) "Lower BT profile stack").
 
-**Scope.** Spec-completeness where tractable on this hardware — every Optional row we can implement, not just observed-deviation fixes. Per the [`feedback_y1_upstream_spec_compliance`] memory rule, fixes go at the spec-deviation layer, not via AVRCP-level workarounds. Subsections are organised per-issue with the affected profile noted in the heading.
+**Scope.** Spec-completeness where tractable on this hardware — every Optional row we can implement, not just observed-deviation fixes. Per the [`feedback_y1_upstream_spec_compliance`] memory rule, fixes go at the spec-deviation layer, not via AVRCP-level workarounds. Subsections are organized per-issue with the affected profile noted in the heading.
 
 ### 9.1 AVRCP META CONTINUING_RESPONSE (PDUs 0x40 / 0x41) — *AVRCP / AVCTP* — DEFERRED
 

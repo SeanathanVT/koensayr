@@ -115,7 +115,7 @@ adb shell 'su -c /data/local/tmp/btlog-dump' > "$OUT/btlog.bin" 2>"$OUT/btlog.er
 BTLOG_PID=$!
 
 # getevent -lt: symbolic-name kernel input events with timestamps —
-# ground truth for KEY_DOWN/UP/auto-repeat behaviour.
+# ground truth for KEY_DOWN/UP/auto-repeat behavior.
 adb shell 'su -c "getevent -lt"' > "$OUT/getevent.txt" 2>>"$OUT/btlog.err" &
 GETEVENT_PID=$!
 

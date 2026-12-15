@@ -11,7 +11,7 @@ track-edge 3-tuple — answering inbound 1.3 PDUs directly from native code
 since the stock Java AVRCP layer is a no-op stub on this firmware.
 
 The blob is built by _trampolines.py via the Thumb-2 assembler in
-_thumb2asm.py. Per-trampoline behaviour: docs/PATCHES.md. Stack frame
+_thumb2asm.py. Per-trampoline behavior: docs/PATCHES.md. Stack frame
 and JNI calling convention: docs/ARCHITECTURE.md.
 
 Pairs with patch_mtkbt.py's P1 (msg 519 size=9 routing) and
@@ -161,7 +161,7 @@ NATIVE_TRACK_CHANGED_STOCK_PROLOGUE = bytes([0x2D, 0xE9, 0xF0, 0x47])
 # distinct from notificationTrackChangedNative's prologue (0x47F0) because the
 # play_status native takes 3 jbyte args (Java arg3 = play_status arrives in r4
 # per the AAPCS register / stack split for variadic-byte Java natives), and the
-# stock body needs r0 / r1 (env, this) preserved for re-use after the call into
+# stock body needs r0 / r1 (env, this) preserved for reuse after the call into
 # the AVRCP service.  We don't care about the original body — overwriting the
 # first 4 bytes with `b.w T9` short-circuits everything past it.
 NATIVE_PLAY_STATUS_CHANGED_STOCK_PROLOGUE = bytes([0x2D, 0xE9, 0xF3, 0x41])

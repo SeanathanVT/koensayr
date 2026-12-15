@@ -22,8 +22,8 @@ Row 200 (`KEY_PLAYCD → MEDIA_PLAY`) is unchanged, so CTs that send
 
 The AVRCP.kl file is byte-identical across stock 3.0.2, 3.0.7 and 3.1.2
 (`366670c4f944150bd657d9377839463a`); `KNOWN_AVRCP_KL_MD5S` maps each
-known firmware to its expected stock MD5 so a future build that diverges
-gets a clean MD5-mismatch report rather than silent miscompare.
+known stock MD5 to the firmware builds that ship it, so a future build that
+diverges gets a clean MD5-mismatch report rather than silent miscompare.
 """
 
 import argparse

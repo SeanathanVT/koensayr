@@ -40,7 +40,7 @@ Run from this directory so `output/` and `_patch_workdir/` (apktool scratch) lan
 # → src/patches/output/mtkbt.patched
 ```
 
-The top-level bash always invokes patchers from `src/patches/`; for manual runs it's a convention worth following so the bash can pick up the output if you switch to `--avrcp` afterwards.
+The top-level bash always invokes patchers from `src/patches/`; for manual runs it's a convention worth following so the bash can pick up the output if you switch to `--avrcp` afterward.
 
 ## Idempotency
 
