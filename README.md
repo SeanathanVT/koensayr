@@ -83,7 +83,7 @@ Background on the failed alternatives these tools replace: [`docs/INVESTIGATION.
 
 ## Stock firmware manifest
 
-`apply.bash` identifies firmware by its `system.img`, not by the download archive: it extracts the image from a zip or RAR, de-sparses it, cuts or zero-pads it to the size its ext4 superblock declares, and checks the SHA-256 against `KNOWN_FIRMWARES`. Repackaged downloads of a known image therefore work. Add a row (`<version>|<SHA-256>|<music APK basename>`) to enroll a new image.
+`apply.bash` identifies firmware by its `system.img`, not by the download archive: it extracts the image from the zip (or RAR), de-sparses it, cuts or zero-pads it to the size its ext4 superblock declares, and checks the SHA-256 against `KNOWN_FIRMWARES`. Repackaged downloads of a known image therefore work. Add a row (`<version>|<SHA-256>|<music APK basename>`) to enroll a new image.
 
 | Version | system.img SHA-256 (normalized) | Source | Music APK basename in `app/` |
 |---|---|---|---|
@@ -102,7 +102,8 @@ Raw `system.img` sizes: 681,574,400 bytes, except the Updater CE 3.1.2 image at 
 ## Requirements
 
 - **Linux host**, Bash 4+, `sudo`. The patcher uses `mount -o loop` and GNU `sed -i` syntax — both Linux-only. macOS users would need a Linux VM (Lima, OrbStack, UTM) or a remote Linux shell.
-- `git`, `bsdtar` (libarchive; reads zip and RAR), `sha256sum`. Install `bsdtar`: `dnf install bsdtar` (Fedora / RHEL), `apt install libarchive-tools` (Debian / Ubuntu), `pacman -S libarchive` (Arch).
+- `git`, `unzip`, `sha256sum`.
+- `bsdtar` — only for Innioasis's RAR download (`rom.rar`); GNU tar can't read RAR. Install: `dnf install bsdtar` (Fedora / RHEL), `apt install libarchive-tools` (Debian / Ubuntu), `pacman -S libarchive` (Arch).
 - Python 3.8+ with `venv` module. Patcher byte-level scripts are stdlib-only; `patch_y1_apk.py` needs `androguard`, which `tools/setup.sh` installs into `tools/python-venv/`. Java 11+ also required for `--music-apk` (apktool's smali assembler; apktool itself is downloaded by `patch_y1_apk.py` on first invocation).
 - `tools/setup.sh` clones MTKClient (currently pinned to 2.1.4.1) into `tools/mtkclient/` and creates `tools/mtkclient/venv/` with its requirements. Override with `--mtkclient-dir <path>` or `MTKCLIENT_DIR` if you have it elsewhere.
 - `simg2img` — only if the firmware download bundles a sparse `system.img` (the original 3.0.7 download and Innioasis's 3.1.2 do; the Updater CE releases don't). Install: `dnf install android-tools` (Fedora / RHEL via EPEL), `apt install android-sdk-libsparse-utils` (Debian / Ubuntu), `pacman -S android-tools` (Arch).

@@ -419,14 +419,24 @@ if [[ ${#roms[@]} -ne 1 ]]; then
   exit 1
 fi
 rom="${roms[0]}"
-if ! command -v bsdtar >/dev/null 2>&1; then
+# rom.rar (Innioasis's own download) needs bsdtar; GNU tar can't read RAR.
+if [[ "$rom" == *.zip ]] && ! command -v unzip >/dev/null 2>&1; then
+  echo "ERROR: unzip is not in PATH — required to extract from ${rom##*/}" >&2
+  exit 1
+fi
+if [[ "$rom" == *.rar ]] && ! command -v bsdtar >/dev/null 2>&1; then
   cat >&2 <<EOF
-ERROR: bsdtar is not in PATH (reads zip and RAR firmware archives). Install it and re-run:
+ERROR: bsdtar is not in PATH — required to extract from ${rom##*/}. Install it and re-run:
   Debian / Ubuntu:   sudo apt install libarchive-tools
   Arch:              sudo pacman -S libarchive
   Fedora / RHEL:     sudo dnf install bsdtar
 EOF
   exit 1
+fi
+if [[ "$rom" == *.zip ]]; then
+  rom_list=(unzip -Z1 "$rom"); rom_cat=(unzip -p "$rom")
+else
+  rom_list=(bsdtar -tf "$rom"); rom_cat=(bsdtar -xOf "$rom")
 fi
 if ! command -v python3 >/dev/null 2>&1; then
   echo "ERROR: python3 is not in PATH — required by every patcher script + MTKClient." >&2
@@ -435,7 +445,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 # Builds differ on where system.img sits in the archive (root, firmware/, a build dir).
-rom_system_entry=$(bsdtar -tf "$rom" | awk -F/ -v f="${FILENAME_SYSTEM_IMAGE_BASENAME}" '$NF == f')
+rom_system_entry=$("${rom_list[@]}" | awk -F/ -v f="${FILENAME_SYSTEM_IMAGE_BASENAME}" '$NF == f')
 if [[ $(grep -c . <<< "$rom_system_entry") -ne 1 ]]; then
   echo "ERROR: expected exactly one ${FILENAME_SYSTEM_IMAGE_BASENAME} in ${rom##*/}, found:" >&2
   echo "${rom_system_entry:-  (none)}" >&2
@@ -443,7 +453,7 @@ if [[ $(grep -c . <<< "$rom_system_entry") -ne 1 ]]; then
 fi
 echo "Extracting from ${rom##*/}: ${rom_system_entry}"
 PATH_SYSTEM_IMG="${PATH_TMP_STAGE}/${FILENAME_SYSTEM_IMAGE_BASENAME}"
-if ! bsdtar -xOf "$rom" "${rom_system_entry}" > "$PATH_SYSTEM_IMG"; then
+if ! "${rom_cat[@]}" "${rom_system_entry}" > "$PATH_SYSTEM_IMG"; then
   echo "ERROR: extraction from ${rom##*/} failed" >&2
   exit 1
 fi

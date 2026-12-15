@@ -13,7 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - `tools/dalvik-smoke-test.sh`: checks a Y1Bridge build against a baseline on Android 4.2.2's Dalvik VM under qemu, for toolchain changes without a device.
 
 ### Changed
-- Firmware archives can be zip or RAR (`rom.zip` / `rom.rar`); `bsdtar` replaces `unzip` as a requirement. The firmware manifest uses SHA-256.
+- Innioasis's RAR download can be staged as `rom.rar` (needs `bsdtar`). The firmware manifest uses SHA-256.
 - Y1Bridge builds natively on aarch64 Linux (AGP 9.5.3, Gradle 9.9.4, build-tools 36.0.0).
 
 ## [2.4.0] - 2026-05-22
