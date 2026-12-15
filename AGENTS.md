@@ -2,9 +2,9 @@
 
 Guidance for coding agents working on Koensayr. Background: [`README.md`](README.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/PATCHES.md`](docs/PATCHES.md), [`src/patches/README.md`](src/patches/README.md).
 
-## Verification without a device
+## Verification
 
-Most changes can't be tested on a Y1, so the pinned hashes are the test suite.
+The pinned hashes are the regression suite. Not every contributor has a Y1, so every change must be verifiable without one; test on a device too when you can.
 
 - Byte patchers pin `STOCK_MD5`, `OUTPUT_MD5`, and `OUTPUT_DEBUG_MD5`. A change must leave the release and `--debug` outputs byte-identical for every supported firmware, unless changing them is the point; then take the new MD5s from a real run.
 - `patch_y1_apk.py`: diff the patched smali for every supported firmware, release and `--debug`, before and after the change.
