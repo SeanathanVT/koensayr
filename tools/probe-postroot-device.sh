@@ -99,6 +99,7 @@ echo "-- /proc/driver listing (look for any mtk*/bt* nodes):"
 ls -la /proc/driver/ 2>&1 | limit_first 40
 echo
 echo "-- /sys/kernel/debug listing (mtk/bt subdirs only):"
+# shellcheck disable=SC2010 # ls errors are part of the probe output
 ls /sys/kernel/debug/ 2>&1 | grep -iE 'mtk|bt|wmt|hci|stp' | limit_first 30
 
 hr "3. canonical btsnoop file paths"

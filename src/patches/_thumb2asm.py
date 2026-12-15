@@ -143,7 +143,6 @@ class Asm:
     def bcond(self, cond: int, label: str) -> None:
         # T1: 1101 cond imm8 (range ±256 bytes from PC)
         _check(0 <= cond <= 14, "bcond cond")  # cond=14 unconditional reserved -> 15 = SVC
-        cur = self.cur
         op = 0xD000 | (cond << 8)
 
         def emit(pc: int) -> bytes:
@@ -325,7 +324,6 @@ class Asm:
     def adr_w(self, rd: int, label: str) -> None:
         """ADR (32-bit, ADD form): result = align(PC, 4) + imm12. PC = inst_addr + 4."""
         _check(0 <= rd <= 14, "adr_w rd")
-        cur = self.cur
 
         def emit(pc: int) -> bytes:
             target = self.labels[label]
@@ -354,7 +352,6 @@ class Asm:
 
     def b_w(self, label: str) -> None:
         """B.W (T4): unconditional 32-bit branch, range ±16MB."""
-        cur = self.cur
 
         def emit(pc: int) -> bytes:
             target = self.labels[label]
@@ -365,7 +362,6 @@ class Asm:
 
     def bl_w(self, label: str) -> None:
         """BL (T1): 32-bit Thumb-mode call, range ±16MB."""
-        cur = self.cur
 
         def emit(pc: int) -> bytes:
             target = self.labels[label]
@@ -377,7 +373,6 @@ class Asm:
     def blx_imm(self, target_addr: int) -> None:
         """BLX (immediate) T2: 32-bit call to ARM-mode target. target must be 4-aligned."""
         _check((target_addr & 3) == 0, f"blx target {target_addr:#x} not 4-aligned")
-        cur = self.cur
 
         def emit(pc: int) -> bytes:
             pc_aligned = (pc + 4) & ~3

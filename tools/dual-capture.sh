@@ -130,6 +130,7 @@ GETEVENT_PID=$!
 ) > "$OUT/dumpsys-input.txt" 2>>"$OUT/btlog.err" &
 DUMPSYS_PID=$!
 
+# shellcheck disable=SC2154 # d and n are set by the device shell inside the adb command
 trap '
 echo
 echo "-- stopping..."

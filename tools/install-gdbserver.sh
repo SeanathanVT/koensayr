@@ -52,7 +52,6 @@ EXPECTED_BYTES=186112
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 TOOLS_DIR="$(pwd)"
-REPO_ROOT="$(cd .. && pwd)"
 TARGET="${TOOLS_DIR}/gdbserver"
 
 # --- helpers --------------------------------------------------------------

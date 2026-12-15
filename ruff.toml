@@ -1,0 +1,4 @@
+[lint]
+select = ["E4", "E7", "E9", "F"]
+# House style: one-line `if ...: continue` guards and local lambda helpers.
+ignore = ["E701", "E731"]

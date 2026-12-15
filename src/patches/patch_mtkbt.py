@@ -950,12 +950,12 @@ def main():
 
     print(f"\nOutput: {output_path}  ({len(data):,} bytes)")
     print(f"MD5:    {output_md5}  {out_tag}")
-    print(f"\nDeploy:")
+    print("\nDeploy:")
     print(f"  adb push {output_path} /system/bin/mtkbt")
-    print(f"  adb shell chmod 755 /system/bin/mtkbt")
-    print(f"  adb reboot")
-    print(f"  sdptool browse --xml <Y1_BT_ADDR>   # expect (AVRCP TG record): AVCTP 0x0102, AVRCP 0x0103, attr 0x0100 present")
-    print(f"                                       # expect (A2DP Source record): AVDTP 0x0103, A2DP 0x0103")
+    print("  adb shell chmod 755 /system/bin/mtkbt")
+    print("  adb reboot")
+    print("  sdptool browse --xml <Y1_BT_ADDR>   # expect (AVRCP TG record): AVCTP 0x0102, AVRCP 0x0103, attr 0x0100 present")
+    print("                                       # expect (A2DP Source record): AVDTP 0x0103, A2DP 0x0103")
 
     if output_md5_mismatch and not args.skip_md5:
         print("\nERROR: output MD5 doesn't match expected. Output was written but"

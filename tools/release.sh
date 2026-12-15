@@ -184,7 +184,7 @@ echo "[updated] $CHANGELOG  [Unreleased] → [$VERSION] - $TODAY"
 # 7a — bump the bash's # Version: header (now safe — CHANGELOG is already written)
 sed -i.bak -E "s/^# Version:[[:space:]]+[0-9]+\\.[0-9]+\\.[0-9]+[[:space:]]*$/# Version:   $VERSION/" "$BASH_FILE"
 rm -f "$BASH_FILE.bak"
-if ! grep -qE "^# Version:[[:space:]]+$VERSION[[:space:]]*$" "$BASH_FILE"; then
+if ! grep -qE "^# Version:[[:space:]]+${VERSION}[[:space:]]*$" "$BASH_FILE"; then
     echo "ERROR: bash version bump didn't take. Check $BASH_FILE." >&2
     exit 1
 fi
