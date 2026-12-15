@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [Unreleased]
 ### Added
 - Stock firmware v3.1.2 support. Bluetooth patches apply unchanged; the music-app patches are updated for 3.1.2's code changes, and its repackaged `rom.zip` layout is handled automatically.
+- `tools/dalvik-smoke-test.sh`: checks a Y1Bridge build against a baseline on Android 4.2.2's Dalvik VM under qemu, for toolchain changes without a device.
 
 ### Changed
 - Y1Bridge builds natively on aarch64 Linux (AGP 9.5.3, Gradle 9.9.4, build-tools 36.0.0).
