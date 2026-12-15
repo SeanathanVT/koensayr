@@ -14,8 +14,8 @@ The pinned hashes are the regression suite. Not every contributor has a Y1, so e
 
 1. Add a `KNOWN_FIRMWARES` row in `apply.bash` (schema in the comment above it) and the stock music APK MD5 to `STOCK_APK_MD5S` in `patch_y1_apk.py`.
 2. MD5 the new build's patch targets against each byte patcher's `STOCK_MD5`. A mismatch means the patcher needs work, not a new hash. `KNOWN_AVRCP_KL_MD5S` holds `AVRCP.kl` MD5s only.
-3. Don't assume the `rom.zip` layout or that `system.img` is full length; builds differ on both.
-4. Run `apply.bash --all` against the new `rom.zip` through the patch steps (it ends by flashing over MTKClient), then update the README "Stock firmware manifest" section and CHANGELOG `[Unreleased]`.
+3. Enroll each distinct image: different downloads of one version (Innioasis, Updater CE) can carry different `system.img`s. `apply.bash` prints the normalized SHA-256 it computed when no row matches.
+4. Run `apply.bash --all` against each new download through the patch steps (it ends by flashing over MTKClient), then update the README "Stock firmware manifest" section and CHANGELOG `[Unreleased]`.
 
 ## Y1Bridge
 

@@ -2,7 +2,7 @@
 #
 # apply.bash — Koensayr (Innioasis Y1 system.img patcher).
 #
-# Compatibility is defined by the KNOWN_FIRMWARES manifest (rom.zip MD5).
+# Compatibility is defined by the KNOWN_FIRMWARES manifest (system.img SHA-256).
 # Add a row to support a new build.
 #
 # Author:    Sean Halpin (github.com/SeanathanVT)
@@ -15,9 +15,10 @@ show_help() {
   cat <<EOF
 Usage: ./apply.bash [--artifacts-dir <path>] [FLAGS] [TOOLING]
 
-Stage rom.zip in ./staging/ (default) or pass --artifacts-dir <path>
-pointing at a directory containing rom.zip (validated against
-KNOWN_FIRMWARES MD5 manifest). Then pick one or more of the flags below.
+Stage the firmware archive as rom.zip or rom.rar in ./staging/ (default),
+or pass --artifacts-dir <path> pointing at a directory containing it. The
+system.img inside is validated against the KNOWN_FIRMWARES manifest. Then
+pick one or more of the flags below.
 Run tools/setup.sh once first to clone MTKClient and create the patcher
 venv.
 
@@ -222,7 +223,7 @@ if [[ "$FLAG_ANY_SYSTEM_PATCH" == true ]]; then
 fi
 
 # Version-independent constants
-FILENAME_ROM_ZIP="rom.zip"
+FILENAMES_ROM_ARCHIVE=("rom.zip" "rom.rar")
 FILENAME_SYSTEM_IMAGE_BASENAME="system.img"
 FILENAME_BUILD_PROP="build.prop"
 FILENAME_Y1_BRIDGE_APK="Y1Bridge.apk"
@@ -232,12 +233,16 @@ VERSION_FIRMWARE=""
 FILENAME_SYSTEM_IMAGE_TARGET=""
 FILENAME_MUSIC_APK=""
 
-# Schema: <version>|<system.img md5>|<boot.img md5>|<rom.zip md5>|<music APK filename>.
-# system.img md5 is for the RAW image (post-simg2img if input was sparse).
+# Schema: <version>|<system.img SHA-256>|<music APK filename>.
+# The SHA-256 is of the raw image (post-simg2img) cut or zero-padded to the
+# size its ext4 superblock declares, so archive format and trailing padding
+# don't matter. A version can have several rows, one per known image.
 KNOWN_FIRMWARES=(
-  "3.0.2|473991dadeb1a8c4d25902dee9ee362b|1f7920228a20c01ad274c61c94a8cf36|82657db82578a38c6f1877e02407127a|com.innioasis.y1_3.0.2.apk"
-  "3.0.7|663baf9f7f2a08caa82e3fba7a9baa28|83b946d1799b4f0281ba8e808ed7911b|02ae3ae89e20bde0a20e940f73e1ed1b|com.innioasis.y1_3.0.7.apk"
-  "3.1.2|cfeba65c0bfddf40998c6e8c92c874fa|6b9f647517eaea01beda6e701adad66c|6443da285bb76a4bf463c8e854dea2fa|com.innioasis.y1_3.1.2.apk"
+  "3.0.2|5b61769894127b6d36c134a8a8133fc4954afe8475a51219617b91728c245539|com.innioasis.y1_3.0.2.apk"
+  "3.0.7|99d29e048e3ec65332f7f53e34f5889f3af6a8491562259732b628a973f5a937|com.innioasis.y1_3.0.7.apk"
+  "3.0.7|7b8fd491fc13dfe40bb6e8926d7ae1ee1fed9d3064b2719589f96380caa94423|com.innioasis.y1_3.0.7.apk"
+  "3.1.2|6cc5ab68282bfb93573082bf09d06d19972ba025e665800e0fb50fba18c71e2a|com.innioasis.y1_3.1.2.apk"
+  "3.1.2|3ffd156f026470ec8c599122f846284ed52b842f66c51e50e1fc41ddd3bdab68|com.innioasis.y1_3.1.2.apk"
 )
 
 # (PATH_SCRIPT_DIR set earlier — used by the --artifacts-dir staging fallback.)
@@ -287,53 +292,24 @@ resolve_python_venv() {
   fi
 }
 
-md5_of() {
-  if command -v md5sum >/dev/null 2>&1; then
-    md5sum "$1" | awk '{print $1}'
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
   else
-    echo "ERROR: md5sum not in PATH — cannot validate stock images" >&2
+    echo "ERROR: sha256sum not in PATH — cannot validate stock images" >&2
     exit 1
   fi
 }
 
-# resolve_version <kind: system|boot|rom> <md5> — echos matching firmware
-# version on stdout, returns 1 on no match.
-resolve_version() {
-  local kind="$1" md5="$2" idx
-  case "$kind" in
-    system) idx=1 ;;
-    boot)   idx=2 ;;
-    rom)    idx=3 ;;
-    *) return 2 ;;
-  esac
+# resolve_firmware <sha256> — sets VERSION_FIRMWARE and FILENAME_MUSIC_APK
+# from the matching KNOWN_FIRMWARES row, returns 1 on no match.
+resolve_firmware() {
   local row parts
   for row in "${KNOWN_FIRMWARES[@]}"; do
     IFS='|' read -ra parts <<< "$row"
-    if [[ "${parts[$idx]}" == "$md5" ]]; then
-      echo "${parts[0]}"
-      return 0
-    fi
-  done
-  return 1
-}
-
-# firmware_field <version> <field: system_md5|boot_md5|rom_md5|music_apk>
-# — echos the requested field for the given version, or returns 1 if version
-# is unknown.
-firmware_field() {
-  local version="$1" field="$2" idx
-  case "$field" in
-    system_md5) idx=1 ;;
-    boot_md5)   idx=2 ;;
-    rom_md5)    idx=3 ;;
-    music_apk)  idx=4 ;;
-    *) return 2 ;;
-  esac
-  local row parts
-  for row in "${KNOWN_FIRMWARES[@]}"; do
-    IFS='|' read -ra parts <<< "$row"
-    if [[ "${parts[0]}" == "$version" ]]; then
-      echo "${parts[$idx]}"
+    if [[ "${parts[1]}" == "$1" ]]; then
+      VERSION_FIRMWARE="${parts[0]}"
+      FILENAME_MUSIC_APK="${parts[2]}"
       return 0
     fi
   done
@@ -341,15 +317,11 @@ firmware_field() {
 }
 
 print_known_firmwares() {
-  echo "Known stock firmware MD5s (manifest in apply.bash):" >&2
+  echo "Known stock system.img SHA-256s (manifest in apply.bash):" >&2
   local row parts
   for row in "${KNOWN_FIRMWARES[@]}"; do
     IFS='|' read -ra parts <<< "$row"
-    echo "  v${parts[0]}:" >&2
-    echo "    rom.zip:     ${parts[3]}  (primary input — this is what's MD5-validated)" >&2
-    echo "    system.img:  ${parts[1]}  (extracted from rom.zip; raw / post-simg2img)" >&2
-    echo "    boot.img:    ${parts[2]}  (in rom.zip; not consumed since v1.7.0)" >&2
-    echo "    music APK:   app/${parts[4]}" >&2
+    echo "  v${parts[0]}: ${parts[1]}" >&2
   done
 }
 
@@ -435,16 +407,25 @@ patch_in_place_y1_apk() {
   sudo chown root:root "${PATH_MOUNT}/${mount_rel}"
 }
 
-# --- Stock-firmware validation + rom.zip extraction --------------------------
-# rom.zip MD5 → KNOWN_FIRMWARES → extract system.img → cross-check MD5 → de-sparse if needed.
+# --- Firmware extraction + validation ---------------------------------------
+# Archive → system.img → de-sparse → cut/pad to ext4 size → SHA-256 → KNOWN_FIRMWARES.
 
-rom="${PATH_ARTIFACTS}/${FILENAME_ROM_ZIP}"
-if [[ ! -f "$rom" ]]; then
-  echo "ERROR: ${FILENAME_ROM_ZIP} not found in ${PATH_ARTIFACTS}" >&2
+roms=()
+for name in "${FILENAMES_ROM_ARCHIVE[@]}"; do
+  [[ -f "${PATH_ARTIFACTS}/${name}" ]] && roms+=("${PATH_ARTIFACTS}/${name}")
+done
+if [[ ${#roms[@]} -ne 1 ]]; then
+  echo "ERROR: expected exactly one of ${FILENAMES_ROM_ARCHIVE[*]} in ${PATH_ARTIFACTS}, found ${#roms[@]}" >&2
   exit 1
 fi
-if ! command -v unzip >/dev/null 2>&1; then
-  echo "ERROR: unzip is not in PATH — required to extract from ${FILENAME_ROM_ZIP}" >&2
+rom="${roms[0]}"
+if ! command -v bsdtar >/dev/null 2>&1; then
+  cat >&2 <<EOF
+ERROR: bsdtar is not in PATH (reads zip and RAR firmware archives). Install it and re-run:
+  Debian / Ubuntu:   sudo apt install libarchive-tools
+  Arch:              sudo pacman -S libarchive
+  Fedora / RHEL:     sudo dnf install bsdtar
+EOF
   exit 1
 fi
 if ! command -v python3 >/dev/null 2>&1; then
@@ -453,44 +434,31 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Validating rom.zip against stock-firmware manifest.."
-rom_md5=$(md5_of "$rom")
-if VERSION_FIRMWARE=$(resolve_version rom "$rom_md5"); then
-  echo "  → matched v${VERSION_FIRMWARE} (rom.zip md5 ${rom_md5})"
-else
-  echo "ERROR: ${FILENAME_ROM_ZIP} md5 ${rom_md5} does not match any known stock firmware." >&2
-  print_known_firmwares
-  exit 1
-fi
-
-# Extract system.img from rom.zip (only file currently needed by any flag).
-# Builds differ on where it sits in the archive (root vs firmware/).
-rom_system_entry=$(unzip -Z1 "$rom" | awk -F/ -v f="${FILENAME_SYSTEM_IMAGE_BASENAME}" '$NF == f')
+# Builds differ on where system.img sits in the archive (root, firmware/, a build dir).
+rom_system_entry=$(bsdtar -tf "$rom" | awk -F/ -v f="${FILENAME_SYSTEM_IMAGE_BASENAME}" '$NF == f')
 if [[ $(grep -c . <<< "$rom_system_entry") -ne 1 ]]; then
-  echo "ERROR: expected exactly one ${FILENAME_SYSTEM_IMAGE_BASENAME} in ${FILENAME_ROM_ZIP}, found:" >&2
+  echo "ERROR: expected exactly one ${FILENAME_SYSTEM_IMAGE_BASENAME} in ${rom##*/}, found:" >&2
   echo "${rom_system_entry:-  (none)}" >&2
   exit 1
 fi
-echo "Extracting from ${FILENAME_ROM_ZIP}: ${rom_system_entry}"
-if ! unzip -j -o "$rom" "${rom_system_entry}" -d "$PATH_TMP_STAGE" >/dev/null; then
-  echo "ERROR: extraction from ${FILENAME_ROM_ZIP} failed" >&2
+echo "Extracting from ${rom##*/}: ${rom_system_entry}"
+PATH_SYSTEM_IMG="${PATH_TMP_STAGE}/${FILENAME_SYSTEM_IMAGE_BASENAME}"
+if ! bsdtar -xOf "$rom" "${rom_system_entry}" > "$PATH_SYSTEM_IMG"; then
+  echo "ERROR: extraction from ${rom##*/} failed" >&2
   exit 1
 fi
 
-PATH_SYSTEM_IMG="${PATH_TMP_STAGE}/${FILENAME_SYSTEM_IMAGE_BASENAME}"
-
 # Sparse-check the extracted system.img; de-sparse via simg2img if needed.
-if [[ "$FLAG_ANY_SYSTEM_PATCH" == true ]]; then
-  is_sparse=false
-  if command -v file >/dev/null 2>&1 && file "$PATH_SYSTEM_IMG" | grep -q "Android sparse image"; then
-    is_sparse=true
-  else
-    magic=$(head -c 4 "$PATH_SYSTEM_IMG" 2>/dev/null | od -An -v -t x1 | tr -d ' \n')
-    [[ "$magic" == "3aff26ed" ]] && is_sparse=true
-  fi
-  if [[ "$is_sparse" == true ]]; then
-    if ! command -v simg2img >/dev/null 2>&1; then
-      cat >&2 <<EOF
+is_sparse=false
+if command -v file >/dev/null 2>&1 && file "$PATH_SYSTEM_IMG" | grep -q "Android sparse image"; then
+  is_sparse=true
+else
+  magic=$(head -c 4 "$PATH_SYSTEM_IMG" 2>/dev/null | od -An -v -t x1 | tr -d ' \n')
+  [[ "$magic" == "3aff26ed" ]] && is_sparse=true
+fi
+if [[ "$is_sparse" == true ]]; then
+  if ! command -v simg2img >/dev/null 2>&1; then
+    cat >&2 <<EOF
 ERROR: extracted system.img is an Android sparse image, but simg2img is not
 in PATH. Install it and re-run:
   Debian / Ubuntu:      sudo apt install android-sdk-libsparse-utils
@@ -498,28 +466,38 @@ in PATH. Install it and re-run:
   Fedora:               sudo dnf install android-tools
   RHEL / Rocky / Alma 8+: sudo dnf install epel-release && sudo dnf install android-tools
 EOF
-      exit 1
-    fi
-    echo "Extracted system.img is sparse — converting to raw via simg2img.."
-    raw="${PATH_TMP_STAGE}/system-raw.img"
-    if ! simg2img "$PATH_SYSTEM_IMG" "$raw"; then
-      echo "ERROR: simg2img conversion failed (corrupt sparse image, or disk full?)" >&2
-      exit 1
-    fi
-    PATH_SYSTEM_IMG="$raw"
-  fi
-
-  sys_md5=$(md5_of "$PATH_SYSTEM_IMG")
-  expected=$(firmware_field "$VERSION_FIRMWARE" system_md5)
-  if [[ "$sys_md5" != "$expected" ]]; then
-    echo "ERROR: extracted system.img md5 ${sys_md5} differs from manifest v${VERSION_FIRMWARE} (expected ${expected})" >&2
     exit 1
   fi
+  echo "Extracted system.img is sparse — converting to raw via simg2img.."
+  raw="${PATH_TMP_STAGE}/system-raw.img"
+  if ! simg2img "$PATH_SYSTEM_IMG" "$raw"; then
+    echo "ERROR: simg2img conversion failed (corrupt sparse image, or disk full?)" >&2
+    exit 1
+  fi
+  PATH_SYSTEM_IMG="$raw"
 fi
 
-# Version-dependent filenames now resolvable.
+# Packages pad or strip trailing zeros differently (one 3.1.2 image is 5,347
+# bytes short, which the kernel also refuses to mount), so cut or zero-pad to
+# the superblock size (s_blocks_count_lo << (10 + s_log_block_size)) before hashing.
+if [[ $(od -An -t x2 -j 1080 -N 2 "$PATH_SYSTEM_IMG" | tr -d ' ') != "ef53" ]]; then
+  echo "ERROR: extracted system.img is not an ext4 image" >&2
+  exit 1
+fi
+fs_bytes=$(( $(od -An -t u4 -j 1028 -N 4 "$PATH_SYSTEM_IMG") << (10 + $(od -An -t u4 -j 1048 -N 4 "$PATH_SYSTEM_IMG")) ))
+truncate -s "$fs_bytes" "$PATH_SYSTEM_IMG"
+
+echo "Validating system.img against stock-firmware manifest.."
+sys_sha256=$(sha256_of "$PATH_SYSTEM_IMG")
+if resolve_firmware "$sys_sha256"; then
+  echo "  → matched v${VERSION_FIRMWARE} (system.img sha256 ${sys_sha256})"
+else
+  echo "ERROR: system.img sha256 ${sys_sha256} does not match any known stock firmware." >&2
+  print_known_firmwares
+  exit 1
+fi
+
 FILENAME_SYSTEM_IMAGE_TARGET="system-${VERSION_FIRMWARE}-devel.img"
-FILENAME_MUSIC_APK="$(firmware_field "$VERSION_FIRMWARE" music_apk)"
 
 # Copy validated raw system.img into the artifacts dir (mtkclient flashes from there) and mount.
 if [[ "$FLAG_ANY_SYSTEM_PATCH" == true ]]; then
@@ -527,14 +505,6 @@ if [[ "$FLAG_ANY_SYSTEM_PATCH" == true ]]; then
   if ! cp "$PATH_SYSTEM_IMG" "$dst"; then
     echo "ERROR: failed to copy system.img to ${dst} (disk full? read-only artifacts dir?)" >&2
     exit 1
-  fi
-  # Some builds (3.1.2) ship system.img with its trailing zero bytes stripped;
-  # the kernel refuses to mount ext4 larger than its device, so zero-pad to the
-  # superblock size (s_blocks_count_lo << (10 + s_log_block_size)).
-  fs_bytes=$(( $(od -An -t u4 -j 1028 -N 4 "$dst") << (10 + $(od -An -t u4 -j 1048 -N 4 "$dst")) ))
-  if (( $(stat -c %s "$dst") < fs_bytes )); then
-    echo "Padding system.img to its ext4 size (${fs_bytes} bytes).."
-    truncate -s "$fs_bytes" "$dst"
   fi
   echo "Mounting working copy of system.img.."
   if [[ ! -d "${PATH_MOUNT}" ]]; then

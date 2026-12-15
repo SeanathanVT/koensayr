@@ -38,7 +38,7 @@ One-time setup (clones tooling, builds the prebuilt artifacts `--all` needs):
 ( cd src/Y1Bridge && ./gradlew --stop && ./gradlew assembleDebug )   # Y1Bridge.apk for --avrcp
 ```
 
-Then stage `rom.zip` (the official OTA — MD5-validated against [`KNOWN_FIRMWARES`](#stock-firmware-manifest)) and run:
+Then stage your firmware download as `rom.zip` (or `rom.rar` for Innioasis's Google Drive download; see [Stock firmware manifest](#stock-firmware-manifest) for sources) and run:
 
 ```bash
 cp /path/to/rom.zip staging/
@@ -47,7 +47,7 @@ cp /path/to/rom.zip staging/
 
 `--all` = `--adb --avrcp --bluetooth --music-apk --remove-apps --root`.
 
-The bash extracts `system.img` from `rom.zip`, loop-mounts it, applies the patches in-place, unmounts, and flashes via MTKClient. Subdirectory build outputs and `tools/` contents are picked up automatically.
+The bash extracts `system.img` from the archive, validates it, loop-mounts it, applies the patches in-place, unmounts, and flashes via MTKClient. Subdirectory build outputs and `tools/` contents are picked up automatically.
 
 Anything under `staging/` other than its tracked README is `.gitignore`d. **`git clean -dfx` will nuke staged firmware** along with build artifacts — keep a backup of `rom.zip`, or pass `--artifacts-dir <path>` to stage elsewhere.
 
@@ -83,25 +83,29 @@ Background on the failed alternatives these tools replace: [`docs/INVESTIGATION.
 
 ## Stock firmware manifest
 
-Known stock firmwares recognized by `KNOWN_FIRMWARES` in the bash. Add a row (same five-field schema) to enroll a new build.
+`apply.bash` identifies firmware by its `system.img`, not by the download archive: it extracts the image from a zip or RAR, de-sparses it, cuts or zero-pads it to the size its ext4 superblock declares, and checks the SHA-256 against `KNOWN_FIRMWARES`. Repackaged downloads of a known image therefore work. Add a row (`<version>|<SHA-256>|<music APK basename>`) to enroll a new image.
 
-| Version | system.img (raw, extracted) | boot.img (in zip; not consumed since v1.7.0) | rom.zip (input) | Music APK basename in `app/` |
-|---|---|---|---|---|
-| **3.0.2** | `473991dadeb1a8c4d25902dee9ee362b` | `1f7920228a20c01ad274c61c94a8cf36` | `82657db82578a38c6f1877e02407127a` | `com.innioasis.y1_3.0.2.apk` |
-| **3.0.7** | `663baf9f7f2a08caa82e3fba7a9baa28` | `83b946d1799b4f0281ba8e808ed7911b` | `02ae3ae89e20bde0a20e940f73e1ed1b` | `com.innioasis.y1_3.0.7.apk` |
-| **3.1.2** | `cfeba65c0bfddf40998c6e8c92c874fa` | `6b9f647517eaea01beda6e701adad66c` | `6443da285bb76a4bf463c8e854dea2fa` | `com.innioasis.y1_3.1.2.apk` |
+| Version | system.img SHA-256 (normalized) | Source | Music APK basename in `app/` |
+|---|---|---|---|
+| **3.0.2** | `5b61769894127b6d36c134a8a8133fc4954afe8475a51219617b91728c245539` | [Updater CE release](https://github.com/y1-community/y1-stock-rom/releases/tag/3.0.2) | `com.innioasis.y1_3.0.2.apk` |
+| **3.0.7** | `99d29e048e3ec65332f7f53e34f5889f3af6a8491562259732b628a973f5a937` | Original 3.0.7 download (`rom.zip` MD5 `02ae3ae89e20bde0a20e940f73e1ed1b`) | `com.innioasis.y1_3.0.7.apk` |
+| **3.0.7** | `7b8fd491fc13dfe40bb6e8926d7ae1ee1fed9d3064b2719589f96380caa94423` | [Updater CE release](https://github.com/y1-community/y1-stock-rom/releases/tag/3.0.7) | `com.innioasis.y1_3.0.7.apk` |
+| **3.1.2** | `6cc5ab68282bfb93573082bf09d06d19972ba025e665800e0fb50fba18c71e2a` | [Innioasis download](https://drive.google.com/file/d/1fGVQPsau3_07PeFVNZpJIGtXjTdKuqwq/view) (RAR, `y1_hvga_v3.1.2-20260606/`) | `com.innioasis.y1_3.1.2.apk` |
+| **3.1.2** | `3ffd156f026470ec8c599122f846284ed52b842f66c51e50e1fc41ddd3bdab68` | [Updater CE release](https://github.com/y1-community/y1-stock-rom/releases/tag/3.1.2) and the Updater CE macOS bundle | `com.innioasis.y1_3.1.2.apk` |
+
+Images of the same version differ only outside the patched files. The Updater CE 3.0.7 image lacks `media/audio/ringtones/UrsaMinor.ogg`, and its `URSAMINOR.ogg` holds that file's content. The Updater CE 3.1.2 image is Innioasis's 3.1.2 with the same ringtone change plus added files: `bin/am` replaced by a native binary (the original script moved to `bin/am2`), and `bin/mp`, `bin/net_server`, `bin/wifi_check`, `bin/wifi_init`, and `fonts/AndroidBoot.ttf` added. The release notes don't describe these; koensayr leaves them in place.
 
 The MediaTek BT stack (`bin/mtkbt`, `lib/libextavrcp*.so`, `lib/libaudio.a2dp.default.so`, `app/MtkBt.odex`) is byte-identical across 3.0.2, 3.0.7 and 3.1.2, as are `usr/keylayout/AVRCP.kl` and the `etc/bluetooth/*.conf` files — every native patch in `--avrcp` / `--bluetooth` applies unchanged. Only the music APK differs (resource-ID shifts, a few additions in `Y1Repository`, and in 3.1.2 a reworked `PlayerService.toRestart`), and `patch_y1_apk.py`'s smali anchors handle all three builds.
 
-Stock sizes: 3.0.2 `rom.zip` 259,502,414 bytes (raw `system.img` inside); 3.0.7 `rom.zip` 189,791,144 bytes (sparse `system.img` inside, auto-de-sparsed via `simg2img`). Both `system.img`s expand to 681,574,400 bytes raw ext4. `boot.img` 4,706,304 bytes on both. 3.1.2 `rom.zip` 289,543,590 bytes, images under `firmware/` (the bash locates `system.img` at either level); its raw `system.img` is 681,560,861 bytes, 5,347 short of the 681,566,208 its superblock declares (trailing zeros stripped), so the bash zero-pads it before mounting; `boot.img` is 6,291,456 bytes.
+Raw `system.img` sizes: 681,574,400 bytes, except the Updater CE 3.1.2 image at 681,560,861 bytes, 5,347 short of the 681,566,208 its superblock declares (trailing zeros stripped). The original 3.0.7 download and Innioasis's 3.1.2 ship a sparse `system.img`, which the bash de-sparses via `simg2img`. Archives place `system.img` at the root, under `firmware/`, or in a build directory; the bash finds it at any depth.
 
 ## Requirements
 
 - **Linux host**, Bash 4+, `sudo`. The patcher uses `mount -o loop` and GNU `sed -i` syntax — both Linux-only. macOS users would need a Linux VM (Lima, OrbStack, UTM) or a remote Linux shell.
-- `git`, `unzip`, `md5sum`.
+- `git`, `bsdtar` (libarchive; reads zip and RAR), `sha256sum`. Install `bsdtar`: `dnf install bsdtar` (Fedora / RHEL), `apt install libarchive-tools` (Debian / Ubuntu), `pacman -S libarchive` (Arch).
 - Python 3.8+ with `venv` module. Patcher byte-level scripts are stdlib-only; `patch_y1_apk.py` needs `androguard`, which `tools/setup.sh` installs into `tools/python-venv/`. Java 11+ also required for `--music-apk` (apktool's smali assembler; apktool itself is downloaded by `patch_y1_apk.py` on first invocation).
 - `tools/setup.sh` clones MTKClient (currently pinned to 2.1.4.1) into `tools/mtkclient/` and creates `tools/mtkclient/venv/` with its requirements. Override with `--mtkclient-dir <path>` or `MTKCLIENT_DIR` if you have it elsewhere.
-- `simg2img` — only if the matched `KNOWN_FIRMWARES` build bundles a sparse `system.img` (v3.0.2 and v3.1.2 are raw; v3.0.7 is sparse). Install: `dnf install android-tools` (Fedora / RHEL via EPEL), `apt install android-sdk-libsparse-utils` (Debian / Ubuntu), `pacman -S android-tools` (Arch).
+- `simg2img` — only if the firmware download bundles a sparse `system.img` (the original 3.0.7 download and Innioasis's 3.1.2 do; the Updater CE releases don't). Install: `dnf install android-tools` (Fedora / RHEL via EPEL), `apt install android-sdk-libsparse-utils` (Debian / Ubuntu), `pacman -S android-tools` (Arch).
 - For `--root` only: prebuilt `src/su/build/su` (`cd src/su && make`). Toolchain: `dnf install -y epel-release && dnf install -y gcc-arm-linux-gnu binutils-arm-linux-gnu make` (Rocky/Alma/RHEL/Fedora) or `gcc-arm-linux-gnueabi` on Debian/Ubuntu.
 - For `--avrcp` only: Android SDK + JDK 17+. `tools/install-android-sdk.sh` auto-installs into `tools/android-sdk/` (~1.5 GB, idempotent). Manual instructions: [`docs/ANDROID-SDK.md`](docs/ANDROID-SDK.md).
 

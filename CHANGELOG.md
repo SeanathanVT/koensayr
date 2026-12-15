@@ -5,11 +5,15 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/spec/v2.0.0.html). For full prose detail on any entry, see `git log`.
 
 ## [Unreleased]
+### Fixed
+- Firmware downloaded through Innioasis Updater CE (3.0.7, 3.1.2) and Innioasis's own 3.1.2 download is accepted. Firmware is identified by its system image rather than the download archive, so repackaged downloads of a known image work.
+
 ### Added
 - Stock firmware v3.1.2 support. Bluetooth patches apply unchanged; the music-app patches are updated for 3.1.2's code changes, and its repackaged `rom.zip` layout is handled automatically.
 - `tools/dalvik-smoke-test.sh`: checks a Y1Bridge build against a baseline on Android 4.2.2's Dalvik VM under qemu, for toolchain changes without a device.
 
 ### Changed
+- Firmware archives can be zip or RAR (`rom.zip` / `rom.rar`); `bsdtar` replaces `unzip` as a requirement. The firmware manifest uses SHA-256.
 - Y1Bridge builds natively on aarch64 Linux (AGP 9.5.3, Gradle 9.9.4, build-tools 36.0.0).
 
 ## [2.4.0] - 2026-05-22
