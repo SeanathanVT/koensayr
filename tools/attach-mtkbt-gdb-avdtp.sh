@@ -355,7 +355,7 @@ echo "In a SECOND terminal, run:"
 # HOST_GDB was validated up-front (see check after gdbserver discovery).
 echo "    ${HOST_GDB} -x ${GDB_CMDS} <path-to-stock-mtkbt>"
 echo "    # symbols are optional but help with disassembly; the stock mtkbt"
-echo "    # extracted from /work/v3.0.2/system.img.extracted/bin/mtkbt works fine"
+echo "    # extracted from <firmware>/system.img.extracted/bin/mtkbt works fine"
 
 echo
 echo "Then drive a peer-side AVDTP exchange:"

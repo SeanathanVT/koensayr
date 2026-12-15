@@ -40,7 +40,7 @@ Run from this directory so `output/` and `_patch_workdir/` (apktool scratch) lan
 # → src/patches/output/mtkbt.patched
 ```
 
-The top-level bash always invokes patchers from `src/patches/`; for manual runs it's a convention worth following so the bash can pick up the output if you switch to `--avrcp` afterwards.
+The top-level bash always invokes patchers from `src/patches/`; for manual runs it's a convention worth following so the bash can pick up the output if you switch to `--avrcp` afterward.
 
 ## Idempotency
 
@@ -49,7 +49,7 @@ The bash's `patch_in_place_bytes` helper detects "already patched" exit-0-withou
 ## Requirements
 
 - Python 3.8+, stdlib only, for all byte patchers.
-- `patch_y1_apk.py` additionally requires Java 11–21 (apktool 2.9.3's bundled smali assembler can silently drop patches on Java 22+ — the patcher refuses to write if its DEX-signature check fails) and `androguard` (`pip install androguard`). apktool is downloaded once into `tools/apktool-2.9.3.jar` and reused. Decoded smali + rebuilt DEX persist under `staging/y1-apk/` (`--clean-staging` forces a fresh decode). MD5 pinned to stock 3.0.2 / 3.0.7; `--skip-md5` bypasses.
+- `patch_y1_apk.py` additionally requires Java 11–21 (apktool 2.9.3's bundled smali assembler can silently drop patches on Java 22+ — the patcher refuses to write if its DEX-signature check fails) and `androguard` (`pip install androguard`). apktool is downloaded once into `tools/apktool-2.9.3.jar` and reused. Decoded smali + rebuilt DEX persist under `staging/y1-apk/` (`--clean-staging` forces a fresh decode). MD5 pinned to stock 3.0.2 / 3.0.7 / 3.1.2; `--skip-md5` bypasses.
 
 ## Debug logging
 

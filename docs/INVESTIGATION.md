@@ -27,7 +27,7 @@ Pre-v2.0.0 the project shipped a different set against the same binaries (B1-B3 
 
 ## The cardinality:0 gate question — resolved by the v2.0.0 pivot
 
-Pre-v2.0.0 traces tried to find where in mtkbt's native AVRCP layer inbound REGISTER_NOTIFICATION events were being dropped (the "cardinality:0 gate") so that the legacy SDP-claim approach could deliver actual COMMANDs. Conclusion (2026-05-04, below) showed the gate could not be located within static-analysis budget. v2.0.0 pivoted to the user-space proxy approach: `P1` reroutes inbound VENDOR_DEPENDENT frames into the JNI emit path (msg=519), where the trampoline chain in `libextavrcp_jni.so` synthesises the AVRCP 1.3 responses directly — bypassing mtkbt's dispatcher entirely. Static-analysis traces on the gate (Trace #1 / 1b / 1c / 1d / 1e / 1f / 1g, plus #4 / #7) are preserved below as historical context but the question they investigated is no longer load-bearing for the shipped pipeline.
+Pre-v2.0.0 traces tried to find where in mtkbt's native AVRCP layer inbound REGISTER_NOTIFICATION events were being dropped (the "cardinality:0 gate") so that the legacy SDP-claim approach could deliver actual COMMANDs. Conclusion (2026-05-04, below) showed the gate could not be located within static-analysis budget. v2.0.0 pivoted to the user-space proxy approach: `P1` reroutes inbound VENDOR_DEPENDENT frames into the JNI emit path (msg=519), where the trampoline chain in `libextavrcp_jni.so` synthesizes the AVRCP 1.3 responses directly — bypassing mtkbt's dispatcher entirely. Static-analysis traces on the gate (Trace #1 / 1b / 1c / 1d / 1e / 1f / 1g, plus #4 / #7) are preserved below as historical context but the question they investigated is no longer load-bearing for the shipped pipeline.
 
 ---
 
@@ -511,7 +511,7 @@ After the original investigation in this document concluded the gate was upstrea
 
 **The byte-patch hypothesis is conclusively dead.** Five distinct (version, features) combinations were tested:
 
-| Configuration | SDP wire | AVCTP RX behaviour | Cardinality | PASSTHROUGH play / pause |
+| Configuration | SDP wire | AVCTP RX behavior | Cardinality | PASSTHROUGH play / pause |
 |---|---|---|---|---|
 | Stock 1.0 + features `0x01` | `09 01 00 09 00 01` | Sonos doesn't bother sending AVRCP COMMANDs at all (no AVCTP_EVENT:4) | 0 | **WORKS** |
 | `--avrcp` standard 1.4 + features `0x33` | `09 01 04 09 00 33` | Sonos sends one COMMAND, mtkbt drops silently, Sonos gives up | 0 | **broken** |
@@ -521,7 +521,7 @@ After the original investigation in this document concluded the gate was upstrea
 
 **Reference: Pixel 4 ↔ Sonos works at every AVRCP version 1.3-1.6** (per user-supplied `sdptool browse F0:5C:77:E4:30:62` outputs at each Developer-Options-forced version, captured 2026-05-04). The Pixel at 1.3 advertises features `0x0001` — *the same value Y1 stock advertises* — and Sonos receives full title / artist / album metadata + responds correctly to `PASS_THROUGH` play / pause. The difference is not the SDP advertisement. It is mtkbt's command-handling layer.
 
-**mtkbt is internally an AVRCP 1.0 implementation.** Compile-time string `[AVRCP] AVRCP V10 compiled` + runtime log `AVRCP register activeVersion:10` are accurate. The opcode dispatchers identified earlier in this document (`0x3060c`, `0x30708`, `0x3096c` at op_code=4 = `GetCapabilities`) exist in the binary, but no inbound packet from any peer ever reaches them, regardless of how we shape the SDP record. The earlier "the gate is upstream of the dispatcher table" framing was correct; the missing piece was that there is no upstream gate that byte-patches can flip — mtkbt's AVCTP RX simply does not classify AVRCP COMMAND PDUs as anything its 1.0 dispatcher recognises, and silently drops them.
+**mtkbt is internally an AVRCP 1.0 implementation.** Compile-time string `[AVRCP] AVRCP V10 compiled` + runtime log `AVRCP register activeVersion:10` are accurate. The opcode dispatchers identified earlier in this document (`0x3060c`, `0x30708`, `0x3096c` at op_code=4 = `GetCapabilities`) exist in the binary, but no inbound packet from any peer ever reaches them, regardless of how we shape the SDP record. The earlier "the gate is upstream of the dispatcher table" framing was correct; the missing piece was that there is no upstream gate that byte-patches can flip — mtkbt's AVCTP RX simply does not classify AVRCP COMMAND PDUs as anything its 1.0 dispatcher recognizes, and silently drops them.
 
 The previously-listed primary lead, `MSG_ID_BT_AVRCP_CONNECT_CNF result:4096`, was also disproven during this work: the same `0x1000` value is emitted at `MSG_ID_BT_AVRCP_ACTIVATE_CNF` time 3 ms after the JNI sends `ACTIVATE_REQ`, before any peer is involved. `0x1000` is mtkbt's standard "request acknowledged" status code, not a peer-feedback or "feature degraded" indicator.
 
@@ -531,7 +531,7 @@ The previously-listed primary lead, `MSG_ID_BT_AVRCP_CONNECT_CNF result:4096`, w
 - `--bluetooth` no longer sets `persist.bluetooth.avrcpversion=avrcp14`. The remaining audio.conf / `auto_pairing.conf` / `blacklist.conf` / `ro.bluetooth.class` / `ro.bluetooth.profiles.*.enabled` properties are pairing-essential and stay.
 - The recommended baseline is `--all` (without `--avrcp`): pairing works, A2DP audio works, AVRCP 1.0 PASSTHROUGH (play / pause / skip) works, no metadata over BT.
 - Diagnostic infrastructure remains in-tree: `src/btlog-dump/` (no-libc ARM ELF that taps mtkbt's `@btlog` socket), `tools/btlog-parse.py` (frame decoder), `tools/dual-capture.sh` (btlog + logcat correlated capture), `tools/probe-postroot.sh` + `tools/probe-postroot-device.sh` (one-shot post-root sanity probe).
-- Failed-experiment scripts (Browsing-bit, Pixel-shape, Pixel-1.3 mimic, features-only) have been removed from `tools/`. Their results are summarised in the table above and in `CHANGELOG.md`.
+- Failed-experiment scripts (Browsing-bit, Pixel-shape, Pixel-1.3 mimic, features-only) have been removed from `tools/`. Their results are summarized in the table above and in `CHANGELOG.md`.
 
 ## Path forward — user-space AVRCP proxy
 
@@ -596,7 +596,7 @@ Patch a second trampoline (or extend the first) that takes a Java-built AVRCP RS
 
 ### Estimated total
 
-2-4 weeks of focused work for someone with ARM Thumb-2 binary RE + Android Bluetooth experience. The diagnostic infrastructure is in place; the gating risk is finding a viable drop site in mtkbt that we can hook without destabilising AVCTP. If no clean site exists (e.g., the drop happens inline rather than at a callable choke point), the alternative is the larger Option 2 — disable mtkbt's AVRCP entirely and bind PSM 0x17 from Java — which is a multi-month rewrite.
+2-4 weeks of focused work for someone with ARM Thumb-2 binary RE + Android Bluetooth experience. The diagnostic infrastructure is in place; the gating risk is finding a viable drop site in mtkbt that we can hook without destabilizing AVCTP. If no clean site exists (e.g., the drop happens inline rather than at a callable choke point), the alternative is the larger Option 2 — disable mtkbt's AVRCP entirely and bind PSM 0x17 from Java — which is a multi-month rewrite.
 
 ---
 
@@ -849,7 +849,7 @@ byte[7]     0x00
 
 ### Where the cardinality:0 gate is
 
-The gate is unambiguously inside mtkbt's native AVRCP layer, between AVCTP RX and the JNI dispatch socket. Per the 2026-05-04 conclusion, this is because mtkbt's compiled command set is 1.0-only — AVRCP 1.3+ COMMANDs from peers reach the AVCTP layer but are not classified by mtkbt as anything its 1.0 dispatcher recognises, and are silently dropped. Candidate drop sites identified for the user-space proxy work:
+The gate is unambiguously inside mtkbt's native AVRCP layer, between AVCTP RX and the JNI dispatch socket. Per the 2026-05-04 conclusion, this is because mtkbt's compiled command set is 1.0-only — AVRCP 1.3+ COMMANDs from peers reach the AVCTP layer but are not classified by mtkbt as anything its 1.0 dispatcher recognizes, and are silently dropped. Candidate drop sites identified for the user-space proxy work:
 
 - mtkbt's AVCTP receive handler at fn `0x6d9ba` (live `0x40128d9a` per probe v3 PIE base `0x400c1000`) — silently drops the inbound L2CAP frame before dispatch.
 - The silent-drop site at `0x0513a4` (live `0x401123a4`) — `[AVRCP][WRN] AVRCP receive too many data. Throw it!`.
@@ -966,7 +966,7 @@ Stock MD5s and structural reference for every binary the patcher chain touches. 
 | `libbluetooth*.so` libs (Trace #7) | All four libs are HCI / transport-only — UART link to MT6627, GORM / HCC chip-bringup, NVRAM BD-address management. Zero hits for `avrcp / avctp / profile / capability / notif / metadata / cardinal`. mtkbt is the AVRCP processor. |
 | `0x6d04a` AV/C parser as patch site | Confirmed dead code via multiple independent searches (no callers via any mechanism). |
 | Java-side patches beyond F1 / F2 (Trace #4) | Java initializes correctly for AVRCP 1.4; no version gate or capability check would suppress events when they DO arrive. |
-| **Browsing-bit experiment** (E3 / E4 `0x33 → 0x73`) | Landed on the wire (sdptool confirmed `0x0073`); peer behaviour identical to baseline. **Disproven 2026-05-04.** Tooling deleted. |
+| **Browsing-bit experiment** (E3 / E4 `0x33 → 0x73`) | Landed on the wire (sdptool confirmed `0x0073`); peer behavior identical to baseline. **Disproven 2026-05-04.** Tooling deleted. |
 | **Pixel-shape experiment** (B / C bumped to AVCTP 1.4 + AVRCP 1.5; E3 / E4 `0x33 → 0xd1` Cat1+PAS+Browsing+MultiPlayer) | Landed on the wire; peer (Sonos) tried to open AVCTP browse PSM `0x1B`; mtkbt has no L2CAP listener for that PSM (`+@l2cap: cannot find psm:0x1b!`); peer gave up. **Disproven 2026-05-04.** Tooling deleted. |
 | **Pixel-1.3 mimicry experiment** (B / C dropped to AVCTP 1.2 + AVRCP 1.3; E3 / E4 → 0x01; A1 / F1 reverted) | Landed on the wire; peer (Sonos) sent one AVRCP COMMAND (AVCTP_EVENT:4 with transId:0); mtkbt dropped silently; peer gave up. **Disproven 2026-05-04.** Tooling deleted. |
 | **Features-only experiment** (E3 / E4 `0x33 → 0x01` keeping AVRCP 1.4) | Same dropped-COMMAND failure as Pixel-1.3 mimic. **Disproven 2026-05-04.** Tooling deleted. |
@@ -1016,7 +1016,7 @@ Pure static analysis on stock mtkbt MD5 `3af1d4ad…`, driven by the post-root p
 | Event-code dispatcher | `0x000514a4` | `ldrb r3, [r4, #0]; cmp r3, #102; tbh [pc, r3, lsl#1]` — generic AVRCP-adapter event-router. **Case 3 = CONNECT_CNF** (TBH entry value 0x77 → handler at `0x000515b6`). |
 | Event constructor (CONNECT_CNF) | `0x0000f7b0` | The only function found that does `movs r1, #3; strb.w r1, [sp]` then `blx r2` where `r2 = ctx[4]` (= dispatcher fn ptr). Builds the event on its own stack and dispatches via `ctx->callback`. |
 
-**Where the 0x1000 enters the system (sibling path):** Same code-region neighbour `0x0000f83c` calls helper `0x00010404` with `r1 = 0x1000` (bytes verified: `4f f4 80 51` at `0xf8a6`). Helper `0x10404` lays out an event on a 1872-byte stack frame: `strh.w r1, [sp, #6]` (=event[2:4] = 0x1000) and `strb.w r5, [sp, #4]` where `r5 = #8` — so it dispatches **event_code=8**, not 3. The dispatcher's case-8 handler at `0x00051622` reads `event[8..12]` but **does not** read `event[2:4]`. So this 0x1000-injection path does not directly reach CONNECT_CNF's result field — it produces a different msg_id with a `0x1000` status payload.
+**Where the 0x1000 enters the system (sibling path):** Same code-region neighbor `0x0000f83c` calls helper `0x00010404` with `r1 = 0x1000` (bytes verified: `4f f4 80 51` at `0xf8a6`). Helper `0x10404` lays out an event on a 1872-byte stack frame: `strh.w r1, [sp, #6]` (=event[2:4] = 0x1000) and `strb.w r5, [sp, #4]` where `r5 = #8` — so it dispatches **event_code=8**, not 3. The dispatcher's case-8 handler at `0x00051622` reads `event[8..12]` but **does not** read `event[2:4]`. So this 0x1000-injection path does not directly reach CONNECT_CNF's result field — it produces a different msg_id with a `0x1000` status payload.
 
 **Second TBH dispatcher** at `0x000518ac` (msg_ids 500-611, JNI→mtkbt direction):
 - 500: ACTIVATE_REQ
@@ -1114,7 +1114,7 @@ Built a non-destructive bash wrapper that swaps `src/patches/patch_mtkbt.py` for
 
 Direct evidence the experiment landed on the wire: btlog `SdpUuidCmp:uuid1, len=2, (11  e,  9  1,  4  9,  0 73)` — the served bytes for AVRCP TG (`0x110e`) are now `Version=0x0104` + `SupportedFeatures=0x0073`. Compare to Trace #9's `0x0033`.
 
-**Result: peer behaviour identical to baseline.** 14× `cardinality:0` lines, none non-zero. Same single `[AVRCP] avctpCB AVCTP_EVENT:4` → `[AVRCP] transId:0` → silence. Same `MSG_ID_BT_AVRCP_CONNECT_CNF result:4096 bws:0 tg_feature:0 ct_featuer:0`. L2CAP / AVCTP config exchange clean.
+**Result: peer behavior identical to baseline.** 14× `cardinality:0` lines, none non-zero. Same single `[AVRCP] avctpCB AVCTP_EVENT:4` → `[AVRCP] transId:0` → silence. Same `MSG_ID_BT_AVRCP_CONNECT_CNF result:4096 bws:0 tg_feature:0 ct_featuer:0`. L2CAP / AVCTP config exchange clean.
 
 **Hypothesis #1 dead.** Tooling deleted on cleanup.
 
@@ -1272,9 +1272,9 @@ The reverse-engineered argument layout is now empirically confirmed correct. The
 - AVCTP control channel up; only PASSTHROUGH (PLAY / PAUSE) flowed
 - Sonos display: "No Content" / "Unknown Content" / stale "Trouble Maker" cached from the previous iter14c session
 
-Cause: AVRCP 1.3 §5.4.2 Table 5.30 + ESR07 §2.2 / AVRCP 1.5 §6.7.2 — peer behaviour depends critically on whether the TG advertises a stable track identity in the EVENT_TRACK_CHANGED `Identifier` field. With a real id we entered a CT / TG handshake that requires us to push asynchronous CHANGED edges, but our trampolines are reactive only.
+Cause: AVRCP 1.3 §5.4.2 Table 5.30 + ESR07 §2.2 / AVRCP 1.5 §6.7.2 — peer behavior depends critically on whether the TG advertises a stable track identity in the EVENT_TRACK_CHANGED `Identifier` field. With a real id we entered a CT / TG handshake that requires us to push asynchronous CHANGED edges, but our trampolines are reactive only.
 
-**Iter16 — same architecture, INTERIM / CHANGED track_id pinned to 0xFF×8.** Output md5 `5d74443293f663bcd3765721bb690479`. The change-detection bookkeeping (file bytes 0..7 vs state bytes 0..7) is preserved; only the wire-level `track_id` field in the response is hardcoded to the `0xFFFFFFFFFFFFFFFF` "not bound to a particular media element" sentinel. Implementation: an 8-byte 0xFF constant labelled `sentinel_ffx8` is appended after the path strings; `extended_T2`'s INTERIM emit and `T4`'s CHANGED emit both `ADR.W r3, sentinel_ffx8` instead of computing a stack address. Trampoline blob grows 572 → 580 bytes; LOAD #1 ends at 0xae98.
+**Iter16 — same architecture, INTERIM / CHANGED track_id pinned to 0xFF×8.** Output md5 `5d74443293f663bcd3765721bb690479`. The change-detection bookkeeping (file bytes 0..7 vs state bytes 0..7) is preserved; only the wire-level `track_id` field in the response is hardcoded to the `0xFFFFFFFFFFFFFFFF` "not bound to a particular media element" sentinel. Implementation: an 8-byte 0xFF constant labeled `sentinel_ffx8` is appended after the path strings; `extended_T2`'s INTERIM emit and `T4`'s CHANGED emit both `ADR.W r3, sentinel_ffx8` instead of computing a stack address. Trampoline blob grows 572 → 580 bytes; LOAD #1 ends at 0xae98.
 
 **Hardware-tested 2026-05-06: iter16 protocol layer fully working.** Sonos engaged (115 inbound CMD_FRAME_INDs in 71 s, 67 RegisterNotification responses, 43 GetElementAttributes responses). Forensic dump of y1-track-info (audioId 360 = "The Kintsugi Kid (Ten Years)" / Fall Out Boy) and y1-trampoline-state (audioId 358 = "Bleed American" / Jimmy Eat World, transId=0x00) confirmed Y1MediaBridge writes the file correctly and the trampolines update state when fired. The remaining defect is **polling cadence**: Sonos polled aggressively for the iter16 capture window (UI was being viewed) but its idle poll rate is too slow for shuffle-heavy playback. State froze 2 audioIds behind reality, so display was stuck on "Bleed American" while the current track was "The Kintsugi Kid". The iter16 reactive trampolines can't push CHANGED without an inbound query — fundamentally a chicken-and-egg with Sonos's polling.
 
@@ -1342,7 +1342,7 @@ Smart-TV head unit. Subscribes to event 0x02 TRACK_CHANGED only (3919 RegisterNo
 - iter21 (Patch D in `patch_y1_apk.py`) was a music-app-side defense: the FF/RW seek lambda bounded at 50 iters × 100 ms ≈ 5 s, clearing `fastForwardLock` on cap. **Reverted in iter24** — iter23/U1 fixes the AVRCP-side trigger at the kernel input layer (no more auto-repeat on `/dev/input/event4`), and iter21's cap was bounding local hardware-button hold-FF/RW too, breaking long scrubs through audiobooks/DJ mixes. iter21 captures (`/work/logs/dual-tv-iter21/`) remain useful as the empirical baseline for the dropped-release symptom.
 - Does not subscribe to event 0x01 PLAYBACK_STATUS_CHANGED — uses TRACK_CHANGED edges only for any state inference. T9 (iter22b) is forward-compat for this CT.
 - **2026-05-08 postflash (`/work/logs/dual-tv-postflash/`):** stuck `KEY_PAUSECD DOWN` in `getevent.txt` for ~15 s before the matching UP arrived (epoch `1778236775` → `1778236830`). High RegisterNotification subscribe-storm cardinality (`size:13` to `size:45` ratio ≈ 3.7:1) suggests the TV is re-subscribing because expected CHANGED edges aren't arriving fast enough. Likely shares root cause with the Sonos / Kia discrete-key chain-break (TG missing PASSTHROUGH releases under load) but with subscribe-storm amplification. Both still open — same investigation as Sonos's 2026-05-08 postflash entry above.
-- **iter22d still produced the haptic loop (`/work/logs/dual-tv-iter22d-vibloop/`).** `getevent -lt` capture pinned the source: a single PASSTHROUGH FORWARD (`0x4B`) press whose RELEASE was dropped emitted **`KEY_NEXTSONG DOWN` once on `/dev/input/event4` ("AVRCP" uinput, `BUS_BLUETOOTH`), then 458 `KEY_NEXTSONG REPEAT` events at strict 40 ms intervals** until something else cancelled the held-key state. KEY_PAUSECD showed identical kernel-side behavior (1 DOWN, 0 UP, 126 REPEATs). At the mtkbt boundary the ratio was strict 1:1 between PASSTHROUGH PRESS frames and `MMI_AVRCP KEY_INFO` emissions — the amplification lives below mtkbt, in the kernel's `evdev` `EV_REP` soft-repeat timer (`REP_DELAY=250ms, REP_PERIOD=33ms` Linux defaults). Closed by **iter23 / U1**: NOP the `UI_SET_EVBIT(EV_REP)` ioctl at file offset `0x74e8` inside `libextavrcp_jni.so`'s `avrcp_input_init` so the device never claims `EV_REP` and `input_register_device()` never enables soft-repeat for it. Spec-correct per AVRCP 1.3 §4.6.1 (PASS THROUGH command, defined in AV/C Panel Subunit Specification ref [2]): CT is responsible for periodic re-send during held button; TG should forward one event per frame, not synthesize extras at the input layer.
+- **iter22d still produced the haptic loop (`/work/logs/dual-tv-iter22d-vibloop/`).** `getevent -lt` capture pinned the source: a single PASSTHROUGH FORWARD (`0x4B`) press whose RELEASE was dropped emitted **`KEY_NEXTSONG DOWN` once on `/dev/input/event4` ("AVRCP" uinput, `BUS_BLUETOOTH`), then 458 `KEY_NEXTSONG REPEAT` events at strict 40 ms intervals** until something else canceled the held-key state. KEY_PAUSECD showed identical kernel-side behavior (1 DOWN, 0 UP, 126 REPEATs). At the mtkbt boundary the ratio was strict 1:1 between PASSTHROUGH PRESS frames and `MMI_AVRCP KEY_INFO` emissions — the amplification lives below mtkbt, in the kernel's `evdev` `EV_REP` soft-repeat timer (`REP_DELAY=250ms, REP_PERIOD=33ms` Linux defaults). Closed by **iter23 / U1**: NOP the `UI_SET_EVBIT(EV_REP)` ioctl at file offset `0x74e8` inside `libextavrcp_jni.so`'s `avrcp_input_init` so the device never claims `EV_REP` and `input_register_device()` never enables soft-repeat for it. Spec-correct per AVRCP 1.3 §4.6.1 (PASS THROUGH command, defined in AV/C Panel Subunit Specification ref [2]): CT is responsible for periodic re-send during held button; TG should forward one event per frame, not synthesize extras at the input layer.
 - **2026-05-09 stock baseline (`/work/logs/dual-tv-20260509-2217/`).** TV connecting to a Y1 running stock firmware (no Koensayr patches). Confirms the TV-side AVRCP path is healthy by itself. Wire shape: 190 AVRCP-tagged log lines; msg=507 ×3 (connect_ind → outbound CONNECT_RSP); CONNECT_CNF returned the legacy `result:4096 bws:0 tg_feature:0 ct_feature:0` shape (= mtkbt-1.0 default); msg=520 ×20 (all PASSTHROUGH key acks — clean play/pause traffic, zero NOT_IMPLEMENTED rejects); zero msg=519 (no inbound META PDUs reaching JNI visibility); zero msg=540 / msg=544 (no META responses emitted). Confirms the structural finding: TV doesn't probe a 1.0 TG with 1.3 META commands, so stock can't surface the bridge-app metadata even if the TV's UI would render it. Once `--avrcp` advertises 1.3 (V1/V2 SDP bumps), the TV begins firing the META PDUs that the trampoline chain handles. Use as the canonical "TV-side-healthy, issue-on-our-end" reference when triaging post-flash regressions.
 
 ### Chevrolet Bolt EV (active — car / highway)
@@ -1399,8 +1399,8 @@ In-scope BT-related ELFs in stock v3.0.2:
 | `lib/libmtkbtextadpa2dp.so`    |   50320 | `b41be49baeeefbdb427e00bba2e0d2e2` | Java↔mtkbt A2DP shim (SEP register / stream-state IPC) |
 | `lib/libmtkbtextadp.so`        |   17504 | `f084b8b3973c39bcb54a98dfaf068a31` | Java↔mtkbt main extadp (binder ↔ IPC) |
 | `lib/libaudio.a2dp.default.so` |   58660 | `0d909a0bcf7972d6e5d69a1704d35d1f` | AOSP A2DP HAL (`standby_l`, `A2dpSuspended`) |
-| `lib/libbtcust.so`             |    5204 | `898de90dcdca935f9acc563e491209d7` | customisation flags |
-| `lib/libbtcusttable.so`        |    5256 | `271139c43691f90ed5d83aea342c19d0` | customisation tables |
+| `lib/libbtcust.so`             |    5204 | `898de90dcdca935f9acc563e491209d7` | customization flags |
+| `lib/libbtcusttable.so`        |    5256 | `271139c43691f90ed5d83aea342c19d0` | customization tables |
 | `lib/libem_bt_jni.so`          |   17764 | `2376b561f10267e1d047a06b11ba3948` | engineer-mode JNI |
 
 Every profile from L2CAP up through AVRCP TG lives in `mtkbt`. Of the surrounding `lib*.so` files only `libaudio.a2dp.default.so` carries a BT-protocol-relevant function (`standby_l` → `a2dp_stop` → AVDTP SUSPEND on the wire), now covered by `patch_libaudio_a2dp.py` (AH1) — see §9.2 in BT-COMPLIANCE.md.
@@ -1420,7 +1420,7 @@ Profile-version bytes in stock mtkbt's SDP source live at file offset `0xeb9d0..
 | 0x0eba6d | 0x0017 AVCTP                     | `0x0100` (1.0) | **V2**: → `0x0102` (1.2) |
 | 0x0eba77 | 0x110E AVRCP (legacy)            | `0x0103` (1.3) | (already 1.3 in stock) |
 
-Stock `[AVRCP] AVRCP V10 compiled` build banner + dispatch behaviour (PASSTHROUGH-only, all metadata commands NACK) match these stock byte values: AVRCP 1.0 / AVCTP 1.0 / A2DP 1.0 / AVDTP 1.0 across the board, with one already-1.3 AVRCP entry (which the V1 site mirrors post-patch).
+Stock `[AVRCP] AVRCP V10 compiled` build banner + dispatch behavior (PASSTHROUGH-only, all metadata commands NACK) match these stock byte values: AVRCP 1.0 / AVCTP 1.0 / A2DP 1.0 / AVDTP 1.0 across the board, with one already-1.3 AVRCP entry (which the V1 site mirrors post-patch).
 
 A 12-byte-stride attribute table at vaddr `0xfa700..0xfa9c0` indexes these byte ranges by SDP attribute ID (`{ uint32 ptr; uint32 reserved; uint16 attr_id; uint16 length }`). The current served record set deliberately omits attribute 0x000d (AdditionalProtocolDescriptorList — Browse PSM 0x001b) per the disproven Browsing-bit / Pixel-shape experiments above — staying off-Browse keeps Sonos and similar CTs from opening a channel mtkbt can't service.
 
@@ -1428,14 +1428,14 @@ V1 and V2 are wire-confirmed (Trace #12, line 1346). The remaining seven version
 
 ## A2DP / AVDTP advertised at 1.0 — gap, not deviation
 
-Both bytes at 0xeb9f2 and 0xeba09 read 0x0100 in stock and remain unpatched in the current `--avrcp` set. Spec-acceptable (we ship the SBC-only TG behaviour A2DP 1.0 demands), but spec-incomplete — features added in A2DP 1.2 (Content Protection / SCMS-T) and 1.3 (DELAY_REPORT) are off the table at the advertisement layer.
+Both bytes at 0xeb9f2 and 0xeba09 read 0x0100 in stock and remain unpatched in the current `--avrcp` set. Spec-acceptable (we ship the SBC-only TG behavior A2DP 1.0 demands), but spec-incomplete — features added in A2DP 1.2 (Content Protection / SCMS-T) and 1.3 (DELAY_REPORT) are off the table at the advertisement layer.
 
 ## AVDTP signal coverage — codepoints vs handlers
 
 ARCHITECTURE.md §"AVDTP signal codes" lists sig_id 0x01..0x0d as confirmed in mtkbt code. Provisional read superseded — the dispatcher disassembly in Trace #13 below shows real handler entries for **all** of sig 0x01..0x0d. Sig 0x0c (GET_ALL_CAPABILITIES) reaches a stub at 0xab4de that always returns BAD_LENGTH; sig 0x0d (DELAYREPORT) reaches 0xab540 with substantive logic. Sig 0x08 (CLOSE) and sig 0x09 (SUSPEND) jump-table entries point to the dispatcher's epilogue (0xab786) — handled elsewhere or trivially.
 
 The pre-Trace-#13 read ("no log strings → silent drop") was wrong because:
-1. radare2's `aaa` linear sweep failed to analyse the dispatcher at 0xaa72c (invalid bytes at 0xaa720 trapped its analyser → it silently skipped the function).
+1. radare2's `aaa` linear sweep failed to analyze the dispatcher at 0xaa72c (invalid bytes at 0xaa720 trapped its analyzer → it silently skipped the function).
 2. `grep` for log strings doesn't pick up handlers that don't emit log lines for the per-sig case (the dispatcher logs via fcn.000675c0 with a small per-sig string-id inside the prologue, before the TBH dispatch).
 
 Implication for AVDTP version-byte bump (V3+V4 — AVDTP 1.0→1.3 in served A2DP Source SDP): now corroborated by disassembly. Advertising AVDTP 1.3 is not a pure paper claim — sigs 0x0c (GET_ALL_CAPABILITIES, AVDTP 1.3 ICS Acceptor Mandatory row 9) and 0x0d (DELAYREPORT, Optional) both have dispatch entries, though sig 0x0c's stub fails the response. V5 (sig 0x0c → sig 0x02 alias) closes the row 9 gap.
@@ -1452,7 +1452,7 @@ Open-question items 1+2 ("AVDTP DELAY_REPORT and GET_ALL_CAPABILITIES handler �
 
 ### Tooling pivot
 
-Per `feedback_install_proper_tools.md` memory rule, switched from grep-grinding to `dnf install -y radare2` (one command, ~30 s), then used `axt` xref analysis on candidate per-sig handler functions. radare2's auto-analysis (`aaa`) had silently SKIPPED the dispatcher function because invalid bytes at 0xaa720 trapped its linear-sweep analyser — manual disassembly via `r2 -c "pd 200 @ 0xaa72c"` was needed.
+Per `feedback_install_proper_tools.md` memory rule, switched from grep-grinding to `dnf install -y radare2` (one command, ~30 s), then used `axt` xref analysis on candidate per-sig handler functions. radare2's auto-analysis (`aaa`) had silently SKIPPED the dispatcher function because invalid bytes at 0xaa720 trapped its linear-sweep analyzer — manual disassembly via `r2 -c "pd 200 @ 0xaa72c"` was needed.
 
 ### The dispatcher
 
@@ -1570,7 +1570,7 @@ The 6-BP run captured in `/work/logs/mtkbt-gdb-avdtp.log` (828 lines) shows:
 
 Conclusion: **0xaa72c is NOT the AVDTP wire-signal dispatcher.** It's BlueAngel's internal task-message dispatcher — the function pointer at `[r4+0x464]` referenced from the orchestrator at 0xb1bc2 (a `blx r3` indirect call). The TBH at 0xaa81a routes 41 internal task-message types, of which AVDTP wire signals are not one. My V5 design (jump-table alias at 0xaa834) was therefore based on the wrong jump table — patching it would change internal-message-type-12 routing, not AVDTP sig 0x0c.
 
-**The real AVDTP RX dispatcher**: `fcn.000b0c30` (file 0xb0c30). 6482 bytes, 239 basic blocks, 152 cyclomatic complexity — radare2's `aaa` linear sweep had silently skipped it because invalid bytes at 0xb0c20-0xb0c2e trap the analyser. Manual disasm at 0xb0c30:
+**The real AVDTP RX dispatcher**: `fcn.000b0c30` (file 0xb0c30). 6482 bytes, 239 basic blocks, 152 cyclomatic complexity — radare2's `aaa` linear sweep had silently skipped it because invalid bytes at 0xb0c20-0xb0c2e trap the analyzer. Manual disasm at 0xb0c30:
 
 ```
 0xb0c30: push.w {r4-r8,sb,sl,fp,lr}
@@ -1667,7 +1667,7 @@ Hunt: locate where mtkbt registers its inbound L2CAP callback for PSM 0x19 (AVDT
 - AVDTP state-struct GOT slot: vaddr **0xf9c38** → R_ARM_RELATIVE addend **0x001b7d28** (link-time vaddr in `.bss`; fcn.000b54ec memsets 0x8fc=2300 bytes there at boot; 16 internal AVDTP module fns reference this slot for state access — confirmed via `axt @ 0xf9c38`)
 - AVDTP L2CAP callback GOT slot: vaddr **0xf9c3c** → R_ARM_RELATIVE addend **0x000afc69** (thumb-bit fnptr to **fcn at 0xafc68** — the inbound-L2CAP-frame handler installed in the BlueAngel global PSM registry)
 
-**The L2CAP callback (fcn at 0xafc68)** — entry point for every inbound AVDTP frame on PSM 0x19. r2 doesn't recognise it as a function (no fcn label) but disasm is clean from 0xafc68 onward with a standard prologue. Signature: `(arg0, arg1)` where `arg1` is an L2CAP event/frame struct (`arg1[0]` = event-type byte, `arg1[+4]` = payload pointer). Body:
+**The L2CAP callback (fcn at 0xafc68)** — entry point for every inbound AVDTP frame on PSM 0x19. r2 doesn't recognize it as a function (no fcn label) but disasm is clean from 0xafc68 onward with a standard prologue. Signature: `(arg0, arg1)` where `arg1` is an L2CAP event/frame struct (`arg1[0]` = event-type byte, `arg1[+4]` = payload pointer). Body:
 
 ```
 0x000afc68      push {r4, r5, r6, lr}
@@ -1713,7 +1713,7 @@ inbound L2CAP frame on PSM 0x19
 
 ### Trace #15 (2026-05-10) — GET_CAPABILITIES response builder calling convention; V5 risk re-evaluated
 
-Hunt: characterise the call signature of `fcn.000aeb9c` (the function the sig 0x02 handler at 0xaa924 calls to "send the response") so we can validate whether V5's redirect of sig 0x0c into the same handler produces a wire-correct response or breaks signal-id pairing per V13 §8.5.
+Hunt: characterize the call signature of `fcn.000aeb9c` (the function the sig 0x02 handler at 0xaa924 calls to "send the response") so we can validate whether V5's redirect of sig 0x0c into the same handler produces a wire-correct response or breaks signal-id pairing per V13 §8.5.
 
 **Calling convention.**
 
@@ -1752,7 +1752,7 @@ fcn.0007d624 (cid, accept_flag, link_modes)
 
 The pre-call state setup (memcpy into `[channel + 0xc4]` from `[msg.field_at_0x1c + 0xc0]`, stores at `[channel + 0xa4]` / `[channel + 0xa8]`, write to `[GlobalAvdtpState + 1] = 2`) is **not** wire-frame construction — it's per-channel context setup so that BlueAngel's AVDTP layer can subsequently parse and respond to in-band signal frames.
 
-**Where the actual GET_CAPABILITIES_RSP wire frame is built**: not yet localised. The sig 0x02 handler at 0xaa924 prepares state, then calls fcn.000aeb9c which goes to `L2CAP_ConnectRsp` — but the AVDTP signal-frame response (with sig_id byte 1, msg_type=RSP_ACK in byte 0) must be emitted somewhere else, presumably by AVDTP layer code triggered by a state transition rather than by direct call from the handler. fcn.000afd40 only writes the L2CAP CID and the accept-flag — no AVDTP signal_id byte construction.
+**Where the actual GET_CAPABILITIES_RSP wire frame is built**: not yet localized. The sig 0x02 handler at 0xaa924 prepares state, then calls fcn.000aeb9c which goes to `L2CAP_ConnectRsp` — but the AVDTP signal-frame response (with sig_id byte 1, msg_type=RSP_ACK in byte 0) must be emitted somewhere else, presumably by AVDTP layer code triggered by a state transition rather than by direct call from the handler. fcn.000afd40 only writes the L2CAP CID and the accept-flag — no AVDTP signal_id byte construction.
 
 **V5 risk re-evaluation** (refines the "best-effort workaround" wording from Trace #13):
 
@@ -1760,7 +1760,7 @@ The pre-call state setup (memcpy into `[channel + 0xc4]` from `[msg.field_at_0x1
 2. **The L2CAP CONNECT_RSP path doesn't carry an AVDTP signal_id either.** It just accepts/rejects the L2CAP channel.
 3. **Therefore the wire response sig_id is determined elsewhere**, and almost certainly preserves the request's sig_id (since BlueAngel's AVDTP layer parses each request, records the sig_id internally, and pairs the response to it per V13 §8.5).
 4. **V5's redirect of sig 0x0c to the case-2 handler is therefore likely wire-correct**: the handler builds Service-Capabilities payload (the same content valid for both GET_CAPABILITIES_RSP and GET_ALL_CAPABILITIES_RSP per V13 §8.8), and the AVDTP layer's wire-frame TX preserves sig_id=0x0c from the request.
-5. **Empirical risk remains** in the "wire frame builder localisation" gap — without finding the actual TX code that writes byte 1 of the response, we can't prove sig_id is preserved. A peer that exercises sig 0x0c (GET_ALL_CAPABILITIES) is the only definitive test.
+5. **Empirical risk remains** in the "wire frame builder localization" gap — without finding the actual TX code that writes byte 1 of the response, we can't prove sig_id is preserved. A peer that exercises sig 0x0c (GET_ALL_CAPABILITIES) is the only definitive test.
 
 **Net for the V5 ship** (committed in `e51da3f`): the risk language can be downgraded one notch — from "best-effort workaround that may break signal-id pairing" to "best-effort alias whose wire-correctness depends on AVDTP layer preserving the request sig_id, which is the architectural norm for BlueAngel-style stacks but not statically verified in our binary." Patch is still safe (sig 0x0c stub at 0xab4de currently does nothing; redirect to 0xaa924 cannot regress that), still empirically untested (no peer probes with sig 0x0c on the current CT matrix), and the only path forward to definitive verification is a peer that fires sig 0x0c.
 
@@ -1770,7 +1770,7 @@ The pre-call state setup (memcpy into `[channel + 0xc4]` from `[msg.field_at_0x1
 - Check `fcn.00083014` (called by `fcn.0007d624`): looks up channel by CID; the channel struct after offset 0x100 might contain pending-response sig_id state.
 - The TX path is likely fired by AVDTP signaling state machine (`fcn.000b0c30`, Trace #13c) on a state transition when GAVDP returns ACK via fcn.000aeb9c — so dynamic BPs at fcn.000b0c30's exit edges + the L2CAP TX call site after fcn.0007d624's state-change branch would catch it.
 
-### Trace #16 (2026-05-10) — AVDTP signal-frame TX site localised; V5 wire-correctness upgraded to "verified by decoupling"
+### Trace #16 (2026-05-10) — AVDTP signal-frame TX site localized; V5 wire-correctness upgraded to "verified by decoupling"
 
 Goal of this trace: close the verification gap left open at the end of Trace #15 — find the actual wire-frame builder that writes byte 1 (sig_id) of the AVDTP signal response, and prove that V5's redirect of sig 0x0c into the sig 0x02 handler at 0xaa924 produces a wire-correct response (sig_id=0x0c, not sig_id=0x02).
 
@@ -1961,7 +1961,7 @@ AVRCP §5.2.4 Tbl 5.21 (Shuffle) values: `0x01 OFF / 0x02 ALL / 0x03 GROUP`. Map
 
 - **MtkBt cardinality NOP.** `BTAvrcpMusicAdapter.handleKeyMessage` has per-event-id cardinality checks (`if-eqz v5` patterns; same shape as the existing event-0x01 + event-0x02 NOPs) that drop the CHANGED firing if the cardinality field is 0. The event 0x08 sswitch arm needs the same NOP. Locate via grep on the smali / odex disassembly for the dispatch table.
 
-- **Native jump-patch in `libextavrcp_jni.so`.** Add a `notificationPlayerAppSettingsChangedNative` analogue: identify which native method MtkBt calls for event 0x08 (or whether one exists), patch its first instruction to `b.w T_papp_changed`. T_papp_changed reads `y1-papp-state` + emits `reg_notievent_player_appsettings_changed_rsp` with `REASON_CHANGED`.
+- **Native jump-patch in `libextavrcp_jni.so`.** Add a `notificationPlayerAppSettingsChangedNative` analog: identify which native method MtkBt calls for event 0x08 (or whether one exists), patch its first instruction to `b.w T_papp_changed`. T_papp_changed reads `y1-papp-state` + emits `reg_notievent_player_appsettings_changed_rsp` with `REASON_CHANGED`.
 
 - **T9-style edge detect.** State byte in `y1-trampoline-state` (currently 16 B with last_play_status / last_battery_status at bytes 9-10) gains last_repeat_value / last_shuffle_value at bytes 11-12. T_papp_changed compares vs file bytes, emits CHANGED on inequality, updates state.
 
@@ -2092,7 +2092,7 @@ Lesson for Phase 3: when `AvrcpBridgeService` Binder methods read playback state
 
 **Runtime gotcha #2 — MultiDex cache + system-app reflash interaction (B5/iter1.1).** First on-device run threw `java.lang.NoClassDefFoundError: com.koensayr.y1.trackinfo.TrackInfoWriter` at `Y1Application.onCreate(Y1Application.kt:137)`, with the dalvik verifier logging `VFY: unable to resolve static field 47282 (INSTANCE) in Lcom/koensayr/y1/trackinfo/TrackInfoWriter;` at class-load time and the runtime resolution failing even after `MultiDex` reported `install done`. Captured in `/work/logs/logcat.log` (pid 649 → first crash; pid 850 → second attempt with full trace including the MultiDex install logs). Root cause: classes2.dex extraction is cached under `/data/data/com.innioasis.y1/code_cache/secondary-dexes/`, which survives `/system/app/com.innioasis.y1/com.innioasis.y1.apk` reflashes; MultiDex 1.0.x on Dalvik 1.6 reuses the cached pre-patch classes2.dex (`loading existing secondary dex files / load found 1 secondary dex files`) and the new `Lcom/koensayr/y1/*` classes are nowhere to be found at runtime. Fix: route the four B5 classes into `smali/` (primary DEX) instead of `smali_classes2/` so they load with `Y1Application` itself — same DEX placement as B3/B4. apktool 2.9.3 / smali 3.0.3 reassembly succeeded; both `classes.dex` (9.2 MB, ~+25 methods) and `classes2.dex` (8.97 MB, unchanged) under the 64K-method cap. All four classes verified in `classes.dex` via `unzip -p classes.dex | strings | grep koensayr/y1`.
 
-**Phase 1 → Phase 2 verification gate.** Both files exist on device and update in lockstep (`adb shell md5sum /data/data/com.innioasis.y1/files/y1-track-info /data/data/com.y1.mediabridge/files/y1-track-info`). The plan idealised this as "byte-exact within ±100 ms"; in practice `mStateChangeTime` (low 32 bits of `SystemClock.elapsedRealtime()` at the edge) will differ by the few-ms gap between when each writer fires, and `audio_id` may differ if Y1MediaBridge's MediaStore `_ID` lookup succeeds (music app side always uses the synthetic hash). The realistic gate is "all CT-visible fields (Title/Artist/Album/Genre/Duration/PlayStatus/NaturalEnd/Battery/Repeat/Shuffle/TrackNumber/TotalTracks/PlayingTime) match byte-for-byte; clock + audio_id allowed to differ within their natural skew." Plus the foreground/background test: `adb shell input keyevent KEYCODE_HOME` → trigger track change via Bluetooth PASSTHROUGH → music-app file updates (existing `LogcatMonitor` scrape would not).
+**Phase 1 → Phase 2 verification gate.** Both files exist on device and update in lockstep (`adb shell md5sum /data/data/com.innioasis.y1/files/y1-track-info /data/data/com.y1.mediabridge/files/y1-track-info`). The plan idealized this as "byte-exact within ±100 ms"; in practice `mStateChangeTime` (low 32 bits of `SystemClock.elapsedRealtime()` at the edge) will differ by the few-ms gap between when each writer fires, and `audio_id` may differ if Y1MediaBridge's MediaStore `_ID` lookup succeeds (music app side always uses the synthetic hash). The realistic gate is "all CT-visible fields (Title/Artist/Album/Genre/Duration/PlayStatus/NaturalEnd/Battery/Repeat/Shuffle/TrackNumber/TotalTracks/PlayingTime) match byte-for-byte; clock + audio_id allowed to differ within their natural skew." Plus the foreground/background test: `adb shell input keyevent KEYCODE_HOME` → trigger track change via Bluetooth PASSTHROUGH → music-app file updates (existing `LogcatMonitor` scrape would not).
 
 **Open work (handed to Phase 2).** `_trampolines.py` flips three `asciiz` literals from `/data/data/com.y1.mediabridge/files/` to `/data/data/com.innioasis.y1/files/`; re-pin `libextavrcp_jni.so` `OUTPUT_MD5`. After the flip, `PappSetFileObserver` becomes the live consumer of T_papp 0x14 writes (replacing Y1MediaBridge's FileObserver). Y1MediaBridge keeps writing to its own path but to a file the trampolines no longer read — dead but installed. Phase 3 then adds `AvrcpBridgeService` to the music app manifest and uninstalls Y1MediaBridge.
 
@@ -2118,7 +2118,7 @@ The 42 ms duration delta is expected: Y1MediaBridge re-runs `MediaMetadataRetrie
 
 **`OUTPUT_MD5` transition.** Set `OUTPUT_MD5 = None` temporarily, re-ran `patch_libextavrcp_jni.py /work/v3.0.2/system.img.extracted/lib/libextavrcp_jni.so`. Pre-patch verification confirmed 9/9 sites OK against `STOCK_MD5 = fd2ce74db9389980b55bccf3d8f15660`. Post-patch verification 9/9 sites OK. New `OUTPUT_MD5 = f021e71d12c170f2e135281d37ba8477` (was `5b7f5ae685c4c9299f36b1b3f88d564c` in the v1+B5 build). Output size unchanged at 50,992 bytes — confirms the 6-byte path-string shrink fits within existing alignment slack and no LOAD #1 program-header bump is needed.
 
-**Cold-boot gap (known limitation).** Y1MediaBridge auto-starts at boot via its `BOOT_COMPLETED` receiver; the music app's `Y1Application.onCreate` runs only when the music process is launched. Between reboot and first music-app launch, MtkBt's trampolines `open()` the music-app files and get ENOENT (no `O_CREAT` on read paths). Trampolines fail-soft on ENOENT (return INTERIM with sentinel/zero values). In practice the user launches music before connecting a CT, so this only affects the contrived "boot → connect CT immediately" path. Phase 3's `AvrcpBridgeService` (exported, bound by MtkBt) will cold-start the music process implicitly via `bindService`. Mitigation alternative if Phase 3 slips: add a `BOOT_COMPLETED` receiver to the music app that calls `TrackInfoWriter.prepareFiles()` to materialise the files.
+**Cold-boot gap (known limitation).** Y1MediaBridge auto-starts at boot via its `BOOT_COMPLETED` receiver; the music app's `Y1Application.onCreate` runs only when the music process is launched. Between reboot and first music-app launch, MtkBt's trampolines `open()` the music-app files and get ENOENT (no `O_CREAT` on read paths). Trampolines fail-soft on ENOENT (return INTERIM with sentinel/zero values). In practice the user launches music before connecting a CT, so this only affects the contrived "boot → connect CT immediately" path. Phase 3's `AvrcpBridgeService` (exported, bound by MtkBt) will cold-start the music process implicitly via `bindService`. Mitigation alternative if Phase 3 slips: add a `BOOT_COMPLETED` receiver to the music app that calls `TrackInfoWriter.prepareFiles()` to materialize the files.
 
 **Patches B3 status post-cutover.** B3 (`com.koensayr.PappSetReceiver`) is now inert: Y1MediaBridge's `FileObserver` on its own `y1-papp-set` no longer fires (the trampolines write to the music-app path), so the bridge no longer re-broadcasts `SET_REPEAT_MODE` / `SET_IS_SHUFFLE` intents that B3 listens for. B5's `PappSetFileObserver` is the live consumer. B3 is kept installed as a transitional safety net; Phase 3 / 4 will remove it.
 
@@ -2319,7 +2319,7 @@ Multi-CT capture session 2026-05-11 afternoon (`dual-bolt-20260511-1339`, `dual-
 - **Bolt:** Repeat toggle from the CT updates `SharedPreferences` but the music-app UI doesn't refresh until the user backs out and returns; shuffle state appears stuck "on" on the CT regardless of Y1 state.
 
 ### Root cause
-The Y1 music app's `PlayerService` does NOT fire the standard `com.android.music.metachanged` / `playstatechanged` broadcasts at play-state or track edges. It uses its own internal `android.intent.action.MY_PLAY_SONG` instead. Pre-Phase-2 `Y1MediaBridge.apk` had a logcat-scraping `LogcatMonitor` + a 1 s `Handler` loop that synthesised these broadcasts whenever it observed state changes. The Phase 3 v2 shrink removed both.
+The Y1 music app's `PlayerService` does NOT fire the standard `com.android.music.metachanged` / `playstatechanged` broadcasts at play-state or track edges. It uses its own internal `android.intent.action.MY_PLAY_SONG` instead. Pre-Phase-2 `Y1MediaBridge.apk` had a logcat-scraping `LogcatMonitor` + a 1 s `Handler` loop that synthesized these broadcasts whenever it observed state changes. The Phase 3 v2 shrink removed both.
 
 Verified by grep: `inject/com/koensayr/y1/playback/PlaybackStateBridge.smali` had no `sendBroadcast` call before this fix. Only `BatteryReceiver.smali` and `PappStateBroadcaster.smali` were firing `playstatechanged`, and nothing was firing `metachanged`.
 
@@ -2351,7 +2351,7 @@ Expected behavior on hardware:
 - Kia: PLAYBACK_STATUS / POS CHANGED should fire on every play / pause / track edge, not just the 10 s battery tick. Playhead lag should reduce (full 1 s position cadence is a separate follow-up — that requires a `Handler.postDelayed` tick loop while playing; not in this fix).
 
 ### Out of scope for this fix
-- 1 s position-tick loop (Kia's residual playhead drift between actual edges). Separate change to PlaybackStateBridge — a Handler scheduled from `onPlayValue(PLAYING)` and cancelled at `STOPPED`/`PAUSED`, calling `wakePlayStateChanged` on tick.
+- 1 s position-tick loop (Kia's residual playhead drift between actual edges). Separate change to PlaybackStateBridge — a Handler scheduled from `onPlayValue(PLAYING)` and canceled at `STOPPED`/`PAUSED`, calling `wakePlayStateChanged` on tick.
 - Shuffle "always on" — likely initial-state issue: `y1-track-info[795..796]` is zero-filled at creation and `0x00` is not a valid AVRCP §5.2.4 Tbl 5.20 / 5.21 value. Need to initialize `TrackInfoWriter` defaults to `0x01 OFF` / `0x01 OFF` before any read. Separate change.
 - Music-app Settings UI refresh on CT-driven Repeat/Shuffle change. Music-app side observer, not a wire-level issue.
 
@@ -2485,7 +2485,7 @@ Other 1.4+ / 1.5+ / 1.6+ features (SetAbsoluteVolume, browse channel for player 
 2. Where does the music app store/access cover art for local display? Likely `MediaMetadataRetriever.getEmbeddedPicture()` or similar.
 3. Wire format for attribute 8: per AVRCP 1.6 §5.14.1 + §29.23 example MSC, the value is a BIP Image Handle (BIP §4.4.4 format; the example shows a 7-character ASCII identifier such as "1000004").
 4. AVRCP Cover Art OBEX responder implementation — must listen on the dynamically-assigned PSM, accept OBEX connections with Target Header UUID `7163DD54-4A7E-11E2-B47C-0050C2490048` (§5.14.2.1), and serve `GetImageProperties` / `GetImage` / `GetLinkedThumbnail`. mtkbt ships a generic BIP responder in `libextbip.so` that could potentially be reused; whether it matches the Cover-Art-specific Target Header UUID needs verification.
-5. Imaging Thumbnail format per §5.14.2.2.1: 200×200 pixels, JPEG baseline-compliant, sRGB default colour space, YCC422 sampling, one marker segment per DHT/DQT, typical Huffman table, DCF thumbnail file format. (Spec specifies pixel size + encoding; no byte-size limit.)
+5. Imaging Thumbnail format per §5.14.2.2.1: 200×200 pixels, JPEG baseline-compliant, sRGB default color space, YCC422 sampling, one marker segment per DHT/DQT, typical Huffman table, DCF thumbnail file format. (Spec specifies pixel size + encoding; no byte-size limit.)
 
 Implementation plan sketch in memory `project_y1_cover_art_direction.md`.
 
@@ -2521,7 +2521,7 @@ Net effect: the **whole "mtkbt has a baked-in BIP record, just call `biprEnableN
 
 **Q4 (wire format for attr 8)** — confirmed AVRCP 1.6 §5.14.1 + §29.23 example MSC. The value is a BIP Image Handle (BIP §4.4.4 format). The §29.23 MSC shows `AttributeValueLength=7; AttributeValue='1000004'` — a 7-character ASCII identifier. (Earlier notes claimed "hex" — spec doesn't constrain the encoding to hex; BIP defines the format.)
 
-**Q5 (image constraints)** — AVRCP 1.6 §5.14.2.2.1 Imaging Thumbnail: 200×200 pixels, JPEG baseline-compliant, sRGB default colour space, YCC422 sampling, one marker segment per DHT/DQT, typical Huffman table, DCF thumbnail file format. (Spec specifies pixel size + encoding; no byte-size limit. Earlier notes citing a 200 KB cap were fabricated.)
+**Q5 (image constraints)** — AVRCP 1.6 §5.14.2.2.1 Imaging Thumbnail: 200×200 pixels, JPEG baseline-compliant, sRGB default color space, YCC422 sampling, one marker segment per DHT/DQT, typical Huffman table, DCF thumbnail file format. (Spec specifies pixel size + encoding; no byte-size limit. Earlier notes citing a 200 KB cap were fabricated.)
 
 ### T4 attr 8 emit shipped (`_trampolines.py`)
 
@@ -2835,7 +2835,7 @@ OUTPUT_MD5 for `mtkbt.patched`: `5d650885...` → `2f4e811632dc61564d527d41cf1da
 
 ### Open: validate against Kia
 
-The trampoline-chain output reaching every CT in the test matrix has been CHANGED-only since v2.0.0. CTs that worked (Kia, etc.) tolerated CHANGED-without-INTERIM. With M1 they get INTERIM-on-edge instead of CHANGED-on-edge — also a §6.7.1-permissible response shape, but a behaviour-shift. Need a fresh `dual-kia-*` capture post-M1 flash to confirm no regression in PLAY / PAUSE / metadata refresh.
+The trampoline-chain output reaching every CT in the test matrix has been CHANGED-only since v2.0.0. CTs that worked (Kia, etc.) tolerated CHANGED-without-INTERIM. With M1 they get INTERIM-on-edge instead of CHANGED-on-edge — also a §6.7.1-permissible response shape, but a behavior-shift. Need a fresh `dual-kia-*` capture post-M1 flash to confirm no regression in PLAY / PAUSE / metadata refresh.
 
 If Kia regresses on M1: option C from the deep-analysis discussion remains — patch mtkbt to read the IPC frame[8] reasonCode byte at `0x37cca` and use it as the wire ctype, preserving the INTERIM/CHANGED distinction the trampoline already passes. Requires identifying which register or memory location holds the reasonCode byte at that point in the function (open RE work).
 
@@ -2905,7 +2905,7 @@ What we now emit, compared with the Pixel ↔ Bolt btsnoop trace:
 | Trigger | Pixel emits | Y1 emits (post-Pixel-mirror) |
 |---|---|---|
 | ~1Hz tick during playback | PlaybackPosChanged | PlaybackPosChanged (T9 1Hz block; gate session-long) ✓ |
-| play/pause edge | PlaybackStatus + NowPlayingContent + (initial) TrackChanged | PlaybackStatus + NowPlayingContent (T9 play-edge block) ✓ (TrackChanged on play-edge is Pixel's first-play-after-connect specific behaviour for resolving internal track ID 0x0000 → real; Y1 uses 0xFF×8 sentinel so doesn't need this) |
+| play/pause edge | PlaybackStatus + NowPlayingContent + (initial) TrackChanged | PlaybackStatus + NowPlayingContent (T9 play-edge block) ✓ (TrackChanged on play-edge is Pixel's first-play-after-connect specific behavior for resolving internal track ID 0x0000 → real; Y1 uses 0xFF×8 sentinel so doesn't need this) |
 | track edge (natural / NEXT / PREV) | NowPlayingContent + PlaybackPos + TrackChanged | NowPlayingContent + PlaybackPos + TrackChanged (T5; in spec order) ✓ |
 | Player Application Settings change | PlayerApplicationSettingChanged | PlayerApplicationSettingChanged (T9 papp block) ✓ |
 | Battery edge | n/a (Pixel doesn't advertise 0x06) | n/a (Y1 doesn't advertise either; T9's emit is dead path) |
@@ -3042,7 +3042,7 @@ After flash:
 
 If Bolt still doesn't render and wire ctype sequence is correct (0x0F first per event, 0x0D on subsequent edges): the issue is downstream of ctype — TRACK_CHANGED Identifier payload, GetElementAttributes attr-list shape, or PASSTHROUGH command handling. The §6.7.1 / wire-ctype chain is then fully accounted for.
 
-## Trace #38 (2026-05-14) — M1a/M1b deployed-and-verified (MD5 c6ffea00) but post-flash behaviour unchanged; M2 diagnostic patch
+## Trace #38 (2026-05-14) — M1a/M1b deployed-and-verified (MD5 c6ffea00) but post-flash behavior unchanged; M2 diagnostic patch
 
 ### What happened
 
@@ -3113,13 +3113,13 @@ Both side-effect symptoms are precisely what the spec predicts for ctype overloa
 
 ### What M1a got wrong
 
-M1a (commit `aae16de`) retargeted the discriminator load from `[r4, 8]` to `[r4, 7]`. The premise was that the JNI helper's `strb.w r7, [var_bh]` stored the reasonCode at the local-buffer offset that radare2 labelled `var_bh` = "variable at sp+0xb". That label is misleading. The actual instruction bytes `8d f8 0c 70` decode to `strb.w r7, [sp, #0xc]` — sp+12, not sp+11. Combined with the helper's `add r0, sp, 4; memset(r0, 0, 0x28)` (40-byte buffer starts at sp+4), sp+12 maps to **payload byte 8**, not byte 7.
+M1a (commit `aae16de`) retargeted the discriminator load from `[r4, 8]` to `[r4, 7]`. The premise was that the JNI helper's `strb.w r7, [var_bh]` stored the reasonCode at the local-buffer offset that radare2 labeled `var_bh` = "variable at sp+0xb". That label is misleading. The actual instruction bytes `8d f8 0c 70` decode to `strb.w r7, [sp, #0xc]` — sp+12, not sp+11. Combined with the helper's `add r0, sp, 4; memset(r0, 0, 0x28)` (40-byte buffer starts at sp+4), sp+12 maps to **payload byte 8**, not byte 7.
 
 That puts the JNI's reasonCode at `payload[8]` = `ctxt[8]` (in mtkbt's view, after the `ldr r3, [r0+8]` → `ctxt = msg+0x1c` plumbing). Stock mtkbt's `ldrb r1, [r4, 8]` was reading the correct byte. The only bug was the comparison constant.
 
 After M1a + M1b: dispatch reads `ctxt[7]` (always 0 from memset) and compares to `0x0F`. Always fails. Dispatch always lands on CHANGED branch. Wire = `0x0D`. Bolt's pane stays empty.
 
-After **M1b alone** (revert M1a): dispatch reads `ctxt[8]` (= JNI reasonCode = `0x0F` for T2/T8 INTERIM, `0x0D` for T5/T9 CHANGED) and compares to `0x0F`. Matches for INTERIM emits → wire `0x0F`. Mismatches for CHANGED emits → wire `0x0D`. Spec-compliant per AVRCP 1.3 §6.7.1 and matches the Pixel-as-TG behaviour.
+After **M1b alone** (revert M1a): dispatch reads `ctxt[8]` (= JNI reasonCode = `0x0F` for T2/T8 INTERIM, `0x0D` for T5/T9 CHANGED) and compares to `0x0F`. Matches for INTERIM emits → wire `0x0F`. Mismatches for CHANGED emits → wire `0x0D`. Spec-compliant per AVRCP 1.3 §6.7.1 and matches the Pixel-as-TG behavior.
 
 ### Verified helper offset (libextavrcp.so)
 
@@ -3178,7 +3178,7 @@ So out of **28 trampoline `T9emit pstat` attempts**, only **4 PLAYBACK_STATUS_CH
 
 ### First false hypothesis: AVRCP TG one-shot transaction recycle (REFUTED)
 
-Initial reading of `BT_SendMessage` at `libextavrcp.so:0x1840` found a `cbz r6, 0x18bc` guard at offset `0x1870` that drops the frame silently when `conn[8]` (the field at offset 8 of the conn struct passed in) is zero. Hypothesised the AVCTP TG state machine was recycling the per-transaction conn struct after each CHANGED, so subsequent T9 emits would hit a cleared `conn[8]` and drop.
+Initial reading of `BT_SendMessage` at `libextavrcp.so:0x1840` found a `cbz r6, 0x18bc` guard at offset `0x1870` that drops the frame silently when `conn[8]` (the field at offset 8 of the conn struct passed in) is zero. Hypothesized the AVCTP TG state machine was recycling the per-transaction conn struct after each CHANGED, so subsequent T9 emits would hit a cleared `conn[8]` and drop.
 
 Added `T9connfd=%08x` log (commit `eeeb49c`) at the top of T9's play_status emit path to capture `r4[8]` = `conn[8]` directly.
 
@@ -3303,7 +3303,7 @@ The intuition behind session-long: "if a CT doesn't re-register but expects more
 - Kia subs 2× for event 0x01, gets 4 CHANGED on the wire (≈ 2× INTERIM-bonus per sub). Button updates ~2 times across the session.
 - Strict-gate would emit exactly 2 CHANGED on the wire (one per sub). Button still updates 2 times.
 
-Either mode results in the same Kia UI behaviour, because Kia's button updates are bounded by Kia's subscription count, not our CHANGED count — Kia treats unsolicited CHANGEDs (without a matching pending NOTIFY) as protocol noise.
+Either mode results in the same Kia UI behavior, because Kia's button updates are bounded by Kia's subscription count, not our CHANGED count — Kia treats unsolicited CHANGEDs (without a matching pending NOTIFY) as protocol noise.
 
 The 14% delivery rate IS the IPC-saturation symptom; it's not a separate failure — the session-long firing rate is what fills the IPC queue. Strict-gate would emit at the natural CT-driven rate, which is well within IPC throughput.
 
@@ -3368,7 +3368,7 @@ Somewhere in that chain (most likely fcn.000121d8 or fcn.00011894 — the ones n
 
 ### Fix architecture (corrected)
 
-The strict-gate cherry-pick (`6503c87`) **would not change wire-side behaviour** — mtkbt is the gate, not our trampolines. Reducing our emit rate to spec-compliant levels is still good hygiene (less pointless IPC traffic), but it doesn't unstick Kia's button.
+The strict-gate cherry-pick (`6503c87`) **would not change wire-side behavior** — mtkbt is the gate, not our trampolines. Reducing our emit rate to spec-compliant levels is still good hygiene (less pointless IPC traffic), but it doesn't unstick Kia's button.
 
 The real fix paths are:
 
@@ -3597,7 +3597,7 @@ emits inside `fcn.0xae5e4` would race on `ctx_orig[0x24]`. But mtkbt's
 IPC dispatcher is single-threaded, and the downstream chain
 `fcn.0xae5e4 → fcn.0xae418 → fcn.0x50918 → mtk_bt_write` is a
 synchronous blocking UART write. So no concurrent emits actually
-materialise; the flag was a safety check for a race that can't happen
+materialize; the flag was a safety check for a race that can't happen
 under mtkbt's threading model.
 
 **Commit `7acd7bd`** — T5+T9 §6.7.1 strict gate clearing (P-Y1-strict-gate):
@@ -3627,7 +3627,7 @@ armed by CT test matrix; extra clears would be ~56 B of dead code each).
 Release blob: 3552 → 3784 B. Stock libextavrcp_jni.so
 `fd2ce74db9389980b55bccf3d8f15660` → Output `d803f42c973bf9539f4d03ccb658cab3`.
 
-### Combined behaviour (M2 + M3 + strict-gate)
+### Combined behavior (M2 + M3 + strict-gate)
 
 For each CT in the test matrix:
 
@@ -3643,12 +3643,12 @@ guaranteed delivery and spec-correct. If Kia's button responsiveness
 depends on the CHANGED count rather than the re-register matching,
 this would be a regression. If Kia's button responsiveness depends on
 spec-correct one-shot semantics (i.e., it ignores unsolicited CHANGEDs
-anyway), the post-fix behaviour is equivalent.
+anyway), the post-fix behavior is equivalent.
 
 If Kia turns out to need MORE CHANGEDs than its own re-register rate
 provides, the next iteration would be **P-Y1-rate-limit** — emit at
 ~1/sec for ~5 seconds after a state edge, then quiesce. Falls between
-strict-gate and the pre-revert "session-long forever" behaviour.
+strict-gate and the pre-revert "session-long forever" behavior.
 
 Closing this trace pending empirical validation of Kia post-flash. The
 discovery question (where does the drop happen?) is answered; the fix
@@ -3659,7 +3659,7 @@ question (which combination is best?) requires CT-side observation.
 
 `dual-bolt-20260516-0810` (subscription-driven CT) + `dual-kia-20260516-0808` (polling-driven CT) + driver-seat verification:
 
-| CT | Behaviour | Result |
+| CT | Behavior | Result |
 |---|---|---|
 | Bolt | Re-registers ev=01 14× in session. T9emit pstat = 7 (matches edges within `min(T8reg, edges)`). Wire TX INTERIM + CHANGED RegNotif visible despite btlog under-sampling. PASSTHROUGH ACCEPTED on every command. | Play / pause + next / prev work; playhead stable. |
 | Kia | **Zero RegisterNotification subscriptions this session.** T6resp = 216 (Kia polling ~1/sec). 7 STABLE GetElementAttributes responses. 9 PASSTHROUGH ACCEPTED. | Play / pause + next / prev work; playhead stable. |
@@ -3670,7 +3670,7 @@ question (which combination is best?) requires CT-side observation.
 
 **Implications for the M2/M3 patches**: most likely no-ops. The chip-readiness list-check (gate 1) and chip-busy flag (gate 2) in mtkbt's outbound-frame chain were rejecting frames that btlog wasn't capturing anyway; the actual wire delivery was already ~100% via paths btlog under-samples. M2/M3 don't regress anything (the chain is sync, single-threaded — no race) but they remove safety margins that weren't measurably failing. Keeping them in the release: they're verified harmless, they're documented in PATCHES.md, the docs are honest about the sampling-artifact theory, and reverting would require another patcher MD5 update.
 
-**Implications for strict-gate**: validated correct for subscription-driven CTs (Bolt, Sonos, Pixel-mirror), irrelevant for polling-driven CTs (Kia in observed sessions). The "Kia gets only 2 CHANGED" concern was based on a metric (wire-visible CHANGED count) that's a btlog-sampling artifact; Kia's actual UI behaviour in this session was driven by polling, not by the CHANGED count.
+**Implications for strict-gate**: validated correct for subscription-driven CTs (Bolt, Sonos, Pixel-mirror), irrelevant for polling-driven CTs (Kia in observed sessions). The "Kia gets only 2 CHANGED" concern was based on a metric (wire-visible CHANGED count) that's a btlog-sampling artifact; Kia's actual UI behavior in this session was driven by polling, not by the CHANGED count.
 
 Trace #40 closed: the Kia stuck-button regression resolved by the combined work even though the exact causal mechanism remains under-determined (likely a mix of TrackInfoWriter fast-path improvements + strict-gate hygiene + the position-fix work). Future Kia-specific debugging should focus on T6 freshness (file[792] / file[780-787] / file[776-779]) since that's the wire path Kia actually uses.
 
@@ -3710,7 +3710,7 @@ Empirical confirmation that the JNI marshaller writes `byte[9]=0` for `msg=544` 
 | `0x6d076` `cmp r6, #0x0F` | `0x6d11e` `cmp r6, #0x0F` | INTERIM/CHANGED discriminator |
 | `0x6d0e0` `movs r0, 0xd; pop` | `0x6d19c` `movs r0, 0xd; pop` | drop epilogue |
 
-**Fix — M4.** NOP `beq 0x6d19c` at `0x6d116` (2 bytes, `41 d0` → `00 bf`). After M4, `fcn.0x6d0f0` unconditionally builds the wire frame and tail-calls `b.w 0xae5e4`. No M3-analogue is needed on Path B because `fcn.0x6d0f0` skips `fcn.0x6df20` entirely (the chip-busy SET only exists in `fcn.0x6df20`).
+**Fix — M4.** NOP `beq 0x6d19c` at `0x6d116` (2 bytes, `41 d0` → `00 bf`). After M4, `fcn.0x6d0f0` unconditionally builds the wire frame and tail-calls `b.w 0xae5e4`. No M3-analog is needed on Path B because `fcn.0x6d0f0` skips `fcn.0x6df20` entirely (the chip-busy SET only exists in `fcn.0x6df20`).
 
 **Safety.** Same reasoning as M2 — the list-contains state was a chip-readiness heuristic, not a correctness check. mtkbt's IPC dispatcher is single-threaded, `fcn.0xae5e4`'s downstream chain (`fcn.0xae418 → fcn.0x50918 → mtk_bt_write`) is synchronous blocking UART write, no concurrent emits race on per-channel state.
 
@@ -3741,7 +3741,7 @@ Empirical confirmation that the JNI marshaller writes `byte[9]=0` for `msg=544` 
 
 **New gate inventory.** Across the audited functions, every conditional-drop site that fits the M-series pattern:
 
-| Tier | Site | Function | Mnemonic | Drop rc | Condition | M-series analogue |
+| Tier | Site | Function | Mnemonic | Drop rc | Condition | M-series analog |
 |---|---|---|---|---|---|---|
 | 2 | `0x6d1ce` | `fcn.0x6d1a8` (Path C — browse) | `beq 0x6d242` | `r0=0xd` | `fcn.0x6ccdc(conn-list)` returns 0 | structural twin of M2 / M4, on browse path Y1 doesn't emit on |
 | 2 | `0x6d1ec` | `fcn.0x6d1a8` (Path C — browse) | `strb.w r3, [r4, 0xf2]` (r3=1) | (sets chip-busy on browse chan) | `msg[1] == 1` | structural twin of M3 SET, on browse path |
@@ -3749,7 +3749,7 @@ Empirical confirmation that the JNI marshaller writes `byte[9]=0` for `msg=544` 
 | 2 | `0x6d12c` | `fcn.0x6d0f0` (Path B) | `bne 0x6d19e` | `r0=1` | `msg[0] == 0x0F` AND `msg[3] != 0` | none — defensive |
 | 2 | `0xf2dc` | `fcn.0xf290` | `ble 0xf370` → `r5=0x12` | `r5=0x12` | `fcn.0x6d324(chan)+3 ≤ msg.len` (computed MTU shorter than payload+AVCTP header) | none — bounded by spec |
 | 3 | `0xf13e` | `fcn.0xf0bc` (Path A length gate) | `beq 0xf154` (drop fall-through, `r5=1`) | `r5=1` | Path A (`msg[9]!=0`) AND `msg.len` vs `fcn.0xed16` mismatch | empirically not load-bearing (msg=540 100% delivery confirmed in Trace #41) |
-| 4 | `0x6cf04`, `0x6cf58`, `0x6cfb2` | `fcn.0x6cee4`, `fcn.0x6cf30`, `fcn.0x6cf8c` (RX-side) | `beq <drop>` | `r0=0xd` | `fcn.0x6ccdc(conn-list)` returns 0 | **RX-side analogue of M2 / M4** |
+| 4 | `0x6cf04`, `0x6cf58`, `0x6cfb2` | `fcn.0x6cee4`, `fcn.0x6cf30`, `fcn.0x6cf8c` (RX-side) | `beq <drop>` | `r0=0xd` | `fcn.0x6ccdc(conn-list)` returns 0 | **RX-side analog of M2 / M4** |
 
 **Structural-identity verification of Tier-1 Path C gate.** Bytes immediately preceding the `beq <drop>`:
 
@@ -3827,7 +3827,7 @@ L6 is the most pernicious: even when the L2CAP queue-insert fails, the function 
 
 **L3 / L5 patch candidates (would be L3-patch / L5-patch, NOT staged):**
 
-- **L3-patch.** `cbnz r0, 0x7d252` at `0x7d23a` (`50 b9`) → unconditional `b 0x7d252` (`0a e0`). Skips the L2CAP state check; channel can be in any state passed by L1. Risk: medium — if channel is in state 6 (disconnect-pending), forcing a send onto a soon-to-be-closed channel could trigger unexpected behaviour in `fcn.0x7d034`.
+- **L3-patch.** `cbnz r0, 0x7d252` at `0x7d23a` (`50 b9`) → unconditional `b 0x7d252` (`0a e0`). Skips the L2CAP state check; channel can be in any state passed by L1. Risk: medium — if channel is in state 6 (disconnect-pending), forcing a send onto a soon-to-be-closed channel could trigger unexpected behavior in `fcn.0x7d034`.
 - **L5-patch.** `bhi 0x7d0b2` at `0x7d0a6` (`04 d8`) → `00 bf` NOP, falls through into the success path. Permits sends on any state including ≥6. Same risk profile as L3-patch but inside the next stage of the L2CAP pipeline.
 
 Both patches would need to land **together** to bypass the dual-state check. Apply only L3 without L5 → L5 still drops most cases L3 was bypassing.
@@ -3944,7 +3944,7 @@ The **second** event Bolt asks for is **`0x09 NOW_PLAYING_CONTENT_CHANGED` — a
 
 Per `feedback_avrcp13_only_scope`: *"Strict scope: AVRCP 1.3 (V13 + ESR07). [...] All other 1.4+/1.5+/1.6+ PDU/event names forbidden outside INVESTIGATION.md."* The `0x09 / 0x0a / 0x0b / 0x0c` handlers are scope violations. The inline comment at line 2027–2029 (`Events 0x09..0x0c — INTERIM ack; only 0x09 arms its gate (sub_now_playing_content). 0x0a / 0x0b / 0x0c stay INTERIM-only`) confirms the intent was "1.4+ CT compatibility" — pre-dates the strict-1.3 scope rule.
 
-**Hypothesis.** Bolt is a 1.4+ CT. Per AVRCP 1.3 §6.7.1 a 1.3 TG should respond `NOT_IMPLEMENTED` to RegNotif for events outside the 1.3 set {0x01..0x08}. By INTERIM-ACK'ing `0x09 / 0x0b / 0x0c`, we're inconsistent with our SDP (advertised as 1.3 via V1/V2/V6) — Bolt sees mixed signals: "TG advertises 1.3 but accepts 1.4+ subscriptions." Bolt's stack may then expect 1.4+ behaviour for the AVRCP-1.4 metadata flow (Browse channel for NOW_PLAYING list, ADDRESSED_PLAYER state machine, GetItemAttributes on UIDS), find that we don't support any of it, and fall back to displaying no metadata.
+**Hypothesis.** Bolt is a 1.4+ CT. Per AVRCP 1.3 §6.7.1 a 1.3 TG should respond `NOT_IMPLEMENTED` to RegNotif for events outside the 1.3 set {0x01..0x08}. By INTERIM-ACK'ing `0x09 / 0x0b / 0x0c`, we're inconsistent with our SDP (advertised as 1.3 via V1/V2/V6) — Bolt sees mixed signals: "TG advertises 1.3 but accepts 1.4+ subscriptions." Bolt's stack may then expect 1.4+ behavior for the AVRCP-1.4 metadata flow (Browse channel for NOW_PLAYING list, ADDRESSED_PLAYER state machine, GetItemAttributes on UIDS), find that we don't support any of it, and fall back to displaying no metadata.
 
 A spec-strict 1.3 TG that returns `NOT_IMPLEMENTED` for events ≥ 0x09 forces a 1.4+ CT to fall back cleanly to the 1.3 metadata flow (RegNotif PSTAT/TRACK/POS/PAPP + GetElementAttributes on TRACK_CHANGED edges). That flow is fully supported by our current trampolines.
 
@@ -3959,11 +3959,11 @@ Risk profile:
 **Other findings from this re-analysis.**
 
 - `[AVCTP] cmdFrame->ctype:` log (in `fcn.0x6d048`, the Path A finalizer) has 0 hits in btlog. The `avrcp: sbunit type:` log (in `fcn.0xf0bc`, immediately before Path B call) has 132 hits — confirming Path B is the only path used for `msg=544` (consistent with M4 being the correct gate). msg=540 uses Path A, but there were only 3 of those in this session.
-- Y1Patch trampoline state dumps show `state[14]` (`sub_play_status`), `state[15]` (`sub_papp`), and `state[16]` (`sub_track_changed`) all get armed by T8/T2 emits, then `state[14]` and `state[16]` get cleared promptly by T5/T9 CHANGED emits (per AVRCP §6.7.1). `state[15]` (PAPP) stays armed persistently because there's no internal PAPP-change trigger in our pipeline (Y1 user doesn't toggle Repeat/Shuffle during normal driving). This is correct behaviour, not a bug.
+- Y1Patch trampoline state dumps show `state[14]` (`sub_play_status`), `state[15]` (`sub_papp`), and `state[16]` (`sub_track_changed`) all get armed by T8/T2 emits, then `state[14]` and `state[16]` get cleared promptly by T5/T9 CHANGED emits (per AVRCP §6.7.1). `state[15]` (PAPP) stays armed persistently because there's no internal PAPP-change trigger in our pipeline (Y1 user doesn't toggle Repeat/Shuffle during normal driving). This is correct behavior, not a bug.
 - TRACK_CHANGED INTERIM reads `y1-track-info[0..7]` for track UID. If Bolt subscribes to TRACK_CHANGED before the music app has played a single track, the read returns all-zero UID. Spec-strict CTs may not accept an all-zero UID. Defensive but probably not Bolt's issue (Bolt subscribes during playback, not before).
 - Bolt's RegNotif sequence is `01 09 02 09 01 01 01 01 01 01 01 02 02 ...` — interleaved 1.3 + 1.4 events with `0x09` being the second event ever asked for, strongly suggesting Bolt's subscription order is `[PSTAT, NOW_PLAYING, TRACK_CHANGED, POS, VOLUME, ADDRESSED_PLAYER, UIDS, PAPP]` with retries inflating each row.
 
-**Outcome.** Strong hypothesis identified: scope-violating 1.4+ event INTERIM-ACK in T8 may be confusing 1.4+ CTs into expecting 1.4+ TG behaviour we don't support. Concrete patch proposed (revert to spec-correct NOT_IMPLEMENTED). Not staged — wants user review since this reverses an intentional "1.4+ CT compatibility" choice the trampoline author made. If user approves, the patch is a ~10-line trampoline edit; M4 stays as-is.
+**Outcome.** Strong hypothesis identified: scope-violating 1.4+ event INTERIM-ACK in T8 may be confusing 1.4+ CTs into expecting 1.4+ TG behavior we don't support. Concrete patch proposed (revert to spec-correct NOT_IMPLEMENTED). Not staged — wants user review since this reverses an intentional "1.4+ CT compatibility" choice the trampoline author made. If user approves, the patch is a ~10-line trampoline edit; M4 stays as-is.
 
 **Confidence.** High on the byte-level finding (Bolt's RegNotif order verified from btlog wire-frame extraction). Medium on the causal chain (1.4+ INTERIM-ACK → Bolt enters 1.4+ mode → Bolt's flow breaks); reasonable but not proven without a post-trampoline-edit capture. Low on whether this is the *only* remaining issue — there may be additional content-correctness issues post-M4 that emerge once 1.4+ events stop being mis-acknowledged.
 
@@ -3984,7 +3984,7 @@ Risk profile:
 
 Pixel-in-1.3-mode INTERIM-ACKs all four 1.4+ events. T8's behavior is the correct mirror, not a scope violation. Trace #45's "revert the 1.4+ INTERIM ACKs" recommendation is **withdrawn**.
 
-**Method shift.** Switch from "audit Y1 for scope-violating behaviour" to "diff Y1 vs Pixel on the wire for the same Bolt CT, find the divergence". The Pixel-Bolt capture works (Pixel's pane presumably engages on Bolt — same hardware setup). The Y1-Bolt capture (pre-M4) does not. Find what's different.
+**Method shift.** Switch from "audit Y1 for scope-violating behavior" to "diff Y1 vs Pixel on the wire for the same Bolt CT, find the divergence". The Pixel-Bolt capture works (Pixel's pane presumably engages on Bolt — same hardware setup). The Y1-Bolt capture (pre-M4) does not. Find what's different.
 
 **Wire-level diff (Pixel vs Y1) — known divergences and candidates:**
 
@@ -4030,7 +4030,7 @@ Trace #29 added E1 with the opposite reasoning: Bolt's pane was blocked by libex
 
 ## Trace #47 (2026-05-17) — Exhaustive Pixel↔Bolt vs Y1↔Bolt wire-shape diff; Bolt's initial-burst pattern differs dramatically
 
-**Goal.** Per user direction, investigate every plausible Pixel-vs-Y1 divergence using empirical captures. Identifier was already-tested. E1 hypothesis was retracted because Pixel emits Artist/Album when data is present. Push further: AVCTP transactionID/IPID/CR, fragmentation, SDP records, PASSTHROUGH latency, AVDTP signaling, L2CAP setup, HCI connection params, and initial-burst behaviour.
+**Goal.** Per user direction, investigate every plausible Pixel-vs-Y1 divergence using empirical captures. Identifier was already-tested. E1 hypothesis was retracted because Pixel emits Artist/Album when data is present. Push further: AVCTP transactionID/IPID/CR, fragmentation, SDP records, PASSTHROUGH latency, AVDTP signaling, L2CAP setup, HCI connection params, and initial-burst behavior.
 
 **Data sources.** Pixel-4-with-Bolt HCI snoop at `/work/logs/pixel4-bugreport/FS/data/misc/bluetooth/logs/btsnoop_hci.log` (Pixel forced to AVRCP 1.3). Y1-with-Bolt capture at `/work/logs/dual-bolt-20260516-1453/` (logcat.txt + btlog.bin). SDP-tool browse output at `/work/logs/pixel4-sdptool-browse-avrcp-1.3.xml` vs `/work/logs/y1-sdptool-20260513-1512.log`.
 
@@ -4073,7 +4073,7 @@ This is not "Bolt is broken" or "Bolt retries because of dropped INTERIMs alone"
 2. **Y1's SDP record signals "already-known-vendor" via some attribute combo** that triggers Bolt's quick-connect path. The duplicate ServiceName `"Advanced Audio "` between the A2DP source (handle 0x00010002) and AVRCP TG (handle 0x00010003) records is suspicious — this isn't how Pixel-Bolt looks.
 3. **Bolt's pairing flow is fundamentally different for Y1's CoD/EIR pattern** vs Pixel's.
 
-The 2m12s delay between session start and first GetCap query is the single biggest behavioural difference observed. It exists regardless of M2/M3/M4 — these patches only affect wire-side response delivery, not Bolt's CT-side discovery behaviour.
+The 2m12s delay between session start and first GetCap query is the single biggest behavioural difference observed. It exists regardless of M2/M3/M4 — these patches only affect wire-side response delivery, not Bolt's CT-side discovery behavior.
 
 ### Secondary finding: Y1's GEA fragments AVCTP; Pixel doesn't
 
@@ -4105,11 +4105,11 @@ If E1's zero-length emit (~56 bytes of attr headers Pixel doesn't emit) plus pos
 
 3. **🟡 Investigate the GEA fragmentation hypothesis.** If Y1's wire GEA is >512 bytes and fragments, while Pixel's <512 bytes is single-packet, this is a real divergence. Possible mitigations: emit fewer attributes (revert E1 so unsupported drops); emit UTF-8 if currently UTF-16; pack attributes more densely. All non-trivial; requires the btmon capture from (2) to confirm fragmentation is happening.
 
-4. **🟢 Cosmetic SDP cleanup** (not load-bearing for Bolt's behaviour, but spec-clean): change Y1's AVRCP TG `ServiceName` from `"Advanced Audio "` (which duplicates the A2DP source name) to `"AV Remote Control Target "` (Pixel's value, AVRCP convention). Add `ProviderName` attribute matching Pixel. Strip `ServiceRecordState` if possible. None of these break anything; they make Y1 look more like a vanilla AVRCP TG.
+4. **🟢 Cosmetic SDP cleanup** (not load-bearing for Bolt's behavior, but spec-clean): change Y1's AVRCP TG `ServiceName` from `"Advanced Audio "` (which duplicates the A2DP source name) to `"AV Remote Control Target "` (Pixel's value, AVRCP convention). Add `ProviderName` attribute matching Pixel. Strip `ServiceRecordState` if possible. None of these break anything; they make Y1 look more like a vanilla AVRCP TG.
 
 **Outcome.** Tier-1 lead identified: the discovery-skip pattern is the biggest single behavioural difference between Pixel-Bolt and Y1-Bolt, and it persists across M2/M3/M4 because it's CT-side state not TG-side wire delivery. Tier-2 lead: AVCTP fragmentation difference for GEA. Both are testable: (1) by user-side unpair/repair, (2) by adding `btmon` to the capture loop.
 
-**Confidence.** High on every dimension verified empirically (direct tshark/strings extraction from both captures). High on the discovery-skip being a real Bolt-side behaviour difference (n=1 each, but consistent across all 17 RegNotif retries in Y1's capture). Medium on the cause (cache vs SDP-attr-driven). Cannot disambiguate without (1) unpair/repair or (2) Y1 btmon capture.
+**Confidence.** High on every dimension verified empirically (direct tshark/strings extraction from both captures). High on the discovery-skip being a real Bolt-side behavior difference (n=1 each, but consistent across all 17 RegNotif retries in Y1's capture). Medium on the cause (cache vs SDP-attr-driven). Cannot disambiguate without (1) unpair/repair or (2) Y1 btmon capture.
 
 ## Trace #48 (2026-05-17) — Trace #47 headline correction; mtkbt DOES support AVCTP fragmentation; reframing wire-vs-IPC distinction
 
@@ -4122,7 +4122,7 @@ Recv AVRCP indication: 519      ← GetCapabilities CMD (size:9)
 EXTADP_AVRCP: msg=522 size=30   ← Y1's GetCapabilities response (8 events)
 ```
 
-The skip-GetCap pattern in `dual-bolt-20260516-1453` is normal AVRCP CT behaviour for reconnects to a known bond — Bolt remembers Y1's capability set from the prior session. **Not a divergence; not Y1-specific.** Cache hypothesis from Trace #47 retracted.
+The skip-GetCap pattern in `dual-bolt-20260516-1453` is normal AVRCP CT behavior for reconnects to a known bond — Bolt remembers Y1's capability set from the prior session. **Not a divergence; not Y1-specific.** Cache hypothesis from Trace #47 retracted.
 
 **The metadata-pane regression exists in fresh-pair captures too** (May 9–11), so unpair+repair is not a fix and was never the underlying cause.
 
@@ -4574,7 +4574,7 @@ Bolt's last `T8reg ev=01` (RegisterNotification(PLAYBACK_STATUS_CHANGED)) is at 
 
 **Patch B5.2t.** Inject a `markTrackChange()` static call at the entry of `PlayerService.restartPlay(Z) / autoSwitch() / nextSong() / prevSong()` (four prepends in `PlayerService.smali`). `PlaybackStateBridge.markTrackChange()` sets a `trackChangeDeadlineMs` field to `SystemClock.elapsedRealtime() + 1000ms` (monotonic, no DST/wall-clock skew concerns). `onPlayValue` then skips `wakePlayStateChanged()` when `newValue == 3` (PAUSED) AND `elapsedRealtime() < trackChangeDeadlineMs`. The `setPlayStatus` file flush, `wakeTrackChanged()`, and `PositionTicker.stop()` all remain synchronous, so polling CTs (T6 GetPlayStatus) see correct paused state during the gap, and `TRACK_CHANGED CHANGED` still emits with the new track's UID at the correct cadence.
 
-End-to-end behaviour for a track-change skip post-B5.2t:
+End-to-end behavior for a track-change skip post-B5.2t:
 
 ```
 Bolt KEY_NEXTSONG
@@ -4642,7 +4642,7 @@ But B5.2t didn't fully suppress the `pstat=PAUSED` blip. Cross-referencing each 
 14:18:31.288  onPlayValue(3, 3)  →  setPlayStatus(2)  →  file[792] = 2 (PAUSED)
 14:18:31.288  onPlayValue  →  WAKE SUPPRESSED (in window, B5.2t works)
 14:18:31.293  wakeTrackChanged()  (NOT suppressed, T5 fires)
-14:18:31.296  PositionTicker.stop()  (future ticks cancelled, but the 30.565 broadcast is already in flight)
+14:18:31.296  PositionTicker.stop()  (future ticks canceled, but the 30.565 broadcast is already in flight)
 14:18:31.300  MtkBt finally drains the queued 30.565 Intent  →  notificationPlayStatusChangedNative  →  T9 trampoline runs
 14:18:31.300  T9 reads file[792]=2 (newly written), state[9]=1 (last_play_status)  →  EDGE  →  emit pstat=2  ←  THE LEAK
 14:18:31.539  onPlayValue(1, 8)  →  setPlayStatus(1)  →  file[792] = 1, normal wake (out of window)
@@ -4657,7 +4657,7 @@ Concrete smali change: move `invoke-virtual {v1, v0}, ...setPlayStatus(B)V` from
 
 **Edge case.** User presses PAUSE within 1 s of a track-switch: pause is silently dropped (no CT-visible pstat=2). Audio still pauses at the engine level (IjkMediaPlayer.pause runs synchronously inside pause(IZ)), so the user hears silence, but the CT's UI stays at the "pause icon" because no pstat=2 ever reaches it. Once the user does anything else (play, next, etc.), the next pstat broadcast re-syncs. Acceptable trade-off for the dominant case (Bolt subscriptions stay alive across rapid track skips).
 
-**Wider observation.** Bolt's `T4 GEA queries` count is just 1 in the 5-min `dual-bolt-20260517-1420` capture. Pre-fix Bolt 1254 had 4 in ~3 min. Bolt's behaviour is now in a "subscribed, no metadata fetch" state, suggesting another gate is being tripped. Possibly the `pstat=2` leaks ARE the cause — Bolt sees them and stops querying GEA even though it keeps re-subscribing. The second B5.2t iteration (skip setPlayStatus too) should clear this once flashed.
+**Wider observation.** Bolt's `T4 GEA queries` count is just 1 in the 5-min `dual-bolt-20260517-1420` capture. Pre-fix Bolt 1254 had 4 in ~3 min. Bolt's behavior is now in a "subscribed, no metadata fetch" state, suggesting another gate is being tripped. Possibly the `pstat=2` leaks ARE the cause — Bolt sees them and stops querying GEA even though it keeps re-subscribing. The second B5.2t iteration (skip setPlayStatus too) should clear this once flashed.
 
 Pending: re-flash with the updated APK and re-capture. Expected delta: `T9emit pstat=2` count drops from 10 to ~3 (only the user-initiated pauses). `T4 GEA queries` should rise correspondingly.
 ## Trace #58 (2026-05-17) — B5.2t setPlayStatus-skip reverted on first Sonos test, then re-applied after re-test
@@ -4754,7 +4754,7 @@ Reverted as `2c926ee` (`git revert 40fca40`). `git diff checkpoint/pre-547-relax
 
 ### The real root cause is still unsolved
 
-The starting observation stands: **Kia re-registers ev=05 within ~6 ms after every CHANGED against Pixel, but rarely re-registers it at all against Y1 in the pre-relax build** (zero re-registers in `dual-kia-20260517-1842`; nine re-registers in the post-relax `dual-kia-20260518-0836` only because the flood of unsolicited CHANGEDs presumably destabilised Kia's subscription state and forced it to reset). Both Y1 and Pixel advertise the same SDP, both emit `CHANGED` on the same trigger, both are strict §6.7.1. So *something* about Y1's response shape or session establishment causes Kia to skip the re-register that the same Kia issues without delay against Pixel.
+The starting observation stands: **Kia re-registers ev=05 within ~6 ms after every CHANGED against Pixel, but rarely re-registers it at all against Y1 in the pre-relax build** (zero re-registers in `dual-kia-20260517-1842`; nine re-registers in the post-relax `dual-kia-20260518-0836` only because the flood of unsolicited CHANGEDs presumably destabilized Kia's subscription state and forced it to reset). Both Y1 and Pixel advertise the same SDP, both emit `CHANGED` on the same trigger, both are strict §6.7.1. So *something* about Y1's response shape or session establishment causes Kia to skip the re-register that the same Kia issues without delay against Pixel.
 
 Candidates (none verified — listing as hypotheses to test):
 
@@ -4839,7 +4839,7 @@ The disambiguating measurement is the byte at `chan+0x39` at the moment the AVCT
 
 **D1 / D1-CAVE** in `patch_mtkbt.py` (debug-only, gated on `KOENSAYR_DEBUG=1`) hooks that ldrb site with a `b.w` into a new 50-byte cave at `0xf36a0` (in the LOAD #1 padding region, past M5's cave). The cave logs `Y1T : M5wire c39=NN` via `__android_log_print` (PLT thunk at `0xaef8`), re-executes the two displaced ldrb instructions verbatim, and branches back to `0xae44c`. mtkbt's `OUTPUT_DEBUG_MD5 = c476b0dc17cf37723b7c256b27c9082c`; the release path stays at the pinned `OUTPUT_MD5 = dc01a7c1337ad2dc6573819bdc22834d`.
 
-The cave preserves the calling convention — `push {r0-r4, lr}` keeps sp 8-aligned at the blx (r4 is preserved through the call), and the 6-register push matches the function prologue's stack discipline. `pop.w {r0-r4, lr}` restores everything. r4 (the `chan+0x24` arg) is untouched. Net wire behaviour: identical to non-debug, plus one logcat line per outbound AVCTP frame.
+The cave preserves the calling convention — `push {r0-r4, lr}` keeps sp 8-aligned at the blx (r4 is preserved through the call), and the 6-register push matches the function prologue's stack discipline. `pop.w {r0-r4, lr}` restores everything. r4 (the `chan+0x24` arg) is untouched. Net wire behavior: identical to non-debug, plus one logcat line per outbound AVCTP frame.
 
 **Diagnostic pairing.** The JNI side already logs `T9tid c17=NN` on every play/pause edge (PLAYBACK_STATUS_CHANGED emit). The mtkbt side now logs `M5wire c39=NN` on every outbound AVCTP frame. Compare both streams from the same TV capture:
 
@@ -5050,11 +5050,11 @@ Backward-compatibility audit for M6: every current call site to `reg_notievent_*
 - `r2 = 0x0F`: cmp at 0x12230 equal → INTERIM branch → r1 = 0x0F via movs at 0x12238 (unchanged by M6) → wire 0x0F ✓
 - `r2 = 0x0D`: cmp ≠ → CHANGED branch → M6 NOP → r1 retains 0x0D from ldrb at 0x1222e → wire 0x0D ✓ (production-equivalent)
 
-M6 is a pure no-op for the existing call sites; only changes wire behaviour when a caller deliberately passes a non-0x0F-and-non-0x0D value.
+M6 is a pure no-op for the existing call sites; only changes wire behavior when a caller deliberately passes a non-0x0F-and-non-0x0D value.
 
 ### Step 1 commit: M6 alone (no T8 changes)
 
-Commit lands M6 only — single-byte patch at mtkbt file offset `0x12244` (`0d 21 → 00 bf`). No JNI / T8 changes. Production wire behaviour is byte-identical to pre-M6 for every CT in the matrix.
+Commit lands M6 only — single-byte patch at mtkbt file offset `0x12244` (`0d 21 → 00 bf`). No JNI / T8 changes. Production wire behavior is byte-identical to pre-M6 for every CT in the matrix.
 
 Verification predictions:
 - TV / Sonos / Kia / Bolt / Pixel: no wire-level change. Metadata-pane, PASSTHROUGH, position cadence — all identical to pre-M6.
@@ -5096,7 +5096,7 @@ Cross-checked via CPU-state diff: M6 produces identical `r1 / r2 / flags` at the
 
 The `_emit_subscription_write(a, 1, 20, ...)` previously in `t8_check_9` (armed `state[20]` sub_now_playing_content) is removed — a CT that receives NOT_IMPLEMENTED is required not to re-register, so the gate is intentionally never armed. The T5 / T9 CHANGED-emit branches gated on `state[20]` remain in code but become unreachable (gate permanently zero); their PLT calls are dead but harmless.
 
-### Predicted behaviour changes per CT after Step 2
+### Predicted behavior changes per CT after Step 2
 
 - **Sonos / TV / Kia / Pixel-ref** (parallel-subscription model): they currently send `RegisterNotification(0x09)` (and 0x0a/0x0b/0x0c) speculatively and never receive a CHANGED for those events. With Step 2 they receive AV/C ctype `0x08` NOT_IMPLEMENTED on the response, drop those event_ids from their retry set per §6.7.1, and stop re-registering them. Net wire effect: less retry traffic, no change to ev=01/02/05/08 cadence (the events Y1 actually drives).
 - **Bolt** (sequential-cursor model): when the cursor reaches ev=09/0a/0b/0c, it receives NOT_IMPLEMENTED, drops the event, and advances. Cursor returns to ev=01/02/05 which Y1 fires CHANGED for. The intermittent Bolt-side "skip GEA after CHANGED" gap is *not* addressed by Step 2 (that's a separate Bolt-side state-machine issue, independent of M6).
@@ -5154,7 +5154,7 @@ Each instruction site grows by 2 bytes (T1 ADD-SP-imm = 2 B → T3 ADR.W = 4 B);
 
 ### Verification plan
 
-Post-flash capture from Bolt expected to show `T5emit aid=…` → `T4a=00010xxx` delta < 1 s (parity with TV / Kia / Sonos). If the delta is still > 5 s, the §6.7.2 hypothesis is wrong and we revisit — likely candidates: PLAYBACK_STATUS_CHANGED-as-refresh-trigger (Bolt fetched Track 1 GEA 2.8 s after `T9emit pstat=2`), or AVCTP framing differences. TV / Kia / Sonos expected byte-identical refresh behaviour to current build (their parsers ignore Identifier).
+Post-flash capture from Bolt expected to show `T5emit aid=…` → `T4a=00010xxx` delta < 1 s (parity with TV / Kia / Sonos). If the delta is still > 5 s, the §6.7.2 hypothesis is wrong and we revisit — likely candidates: PLAYBACK_STATUS_CHANGED-as-refresh-trigger (Bolt fetched Track 1 GEA 2.8 s after `T9emit pstat=2`), or AVCTP framing differences. TV / Kia / Sonos expected byte-identical refresh behavior to current build (their parsers ignore Identifier).
 
 
 
@@ -5162,7 +5162,7 @@ Post-flash capture from Bolt expected to show `T5emit aid=…` → `T4a=00010xxx
 
 ### What happened
 
-Commit `c85ed7b` reverted Step 2 (good — INTERIM-acks ev=0x09..0x0c, arms `state[20]` for the NowPlayingContent CHANGED emit). The substantive change is correct and aligns Y1 with Pixel-as-TG behaviour.
+Commit `c85ed7b` reverted Step 2 (good — INTERIM-acks ev=0x09..0x0c, arms `state[20]` for the NowPlayingContent CHANGED emit). The substantive change is correct and aligns Y1 with Pixel-as-TG behavior.
 
 The same commit also added a `T5ncc ev=09` debug log at the new T5 NowPlayingContent emit site (inline `_emit_native_log_u32` + a `log_fmt_t5ncc` asciiz format string in the trampoline data section). These additions, combined with the `_emit_subscription_write(a, 1, 20, ...)` inline expansion (~50 bytes), grew the debug-build trampoline blob from 4008 bytes (commit `91c7b36`) to **4104 bytes**.
 
@@ -5287,14 +5287,14 @@ mtkbt has 1748 bytes of LOAD #1 padding budget (0xf3d40 − 0xf366c). The cave g
 
 ### Verification plan
 
-Post-flash, the gold standard test is Bolt (the only cycling-TID CT in the matrix). Expected behaviour change:
+Post-flash, the gold standard test is Bolt (the only cycling-TID CT in the matrix). Expected behavior change:
 
 1. `T8reg ev=01` followed by `M5wire c39=NN` where NN ≠ 0 — TID echoes Bolt's inbound cmd TID.
 2. No more 3-second retry-storm on ev=01 / 05 / 08 / 0a — Bolt sees the response, transitions to "subscribed", waits for CHANGED.
 3. `T5ncc` and `T5emit aid=` fire on track edges; Bolt re-subscribes ev=09 / 02 within ~15 ms (the spec-correct §6.7.1 pattern observed on Sonos/TV/Kia).
 4. `T4a=00010xxx` (GEA query) follows the CHANGED burst within < 1 s — interrupt-driven refresh, parity with the Pixel-4-as-TG reference latency table.
 
-Sonos / TV / Kia byte-identical wire behaviour (their TIDs were already 0, so M7's unconditional copy of `chan+0xba9 = 0` produces the same wire bytes as pre-M7). No regression expected on the working CTs.
+Sonos / TV / Kia byte-identical wire behavior (their TIDs were already 0, so M7's unconditional copy of `chan+0xba9 = 0` produces the same wire bytes as pre-M7). No regression expected on the working CTs.
 
 ### Why Trace #59 missed this
 
@@ -6446,7 +6446,7 @@ Bad backward compat. Old schema has audio_id at file[0..7]. New schema has `acti
 
 Alternative: trampolines DETECT new vs old schema by checking file size at mmap/read time. If file size is exactly 1104, use old offsets. If file size is 2213, use new offsets.
 
-Phase 1: Music app extends file to 2213 bytes. file[0..3] = active_slot + padding (initialised to 0). file[4..1107] = slot[0] (new home of audio_id etc.). file[1108..2211] = slot[1] (zero-filled until first flip). Music app writes both slots? No — only writes inactive slot then flips. On init, both slots are zero or have the same content.
+Phase 1: Music app extends file to 2213 bytes. file[0..3] = active_slot + padding (initialized to 0). file[4..1107] = slot[0] (new home of audio_id etc.). file[1108..2211] = slot[1] (zero-filled until first flip). Music app writes both slots? No — only writes inactive slot then flips. On init, both slots are zero or have the same content.
 
 flushLocked writes to inactive slot. So first flush: active=0 initially, inactive=1, writes slot[1], flips to active=1. Second flush: active=1, inactive=0, writes slot[0], flips to active=0. And so on.
 
@@ -6459,13 +6459,13 @@ OK Phase 1 split:
 **Phase 1a — Trampolines: dual-schema reads** (small commit)
 - Add file-size check
 - If size >= 2213: read active_slot, dispatch to slot
-- Else: read offset 0 as before (old behaviour)
+- Else: read offset 0 as before (old behavior)
 - Compatible with old music app
 
 **Phase 1b — Music app: extend file to 2213 bytes, write to inactive slot, flip active_slot** (separate commit)
 - Music app's flushLocked switches to active-slot-aware
 - File grows from 1104 to 2213 bytes on first flush
-- tmp+rename path drops in favour of in-place write (slot writes are bounded to one slot; flag flip is atomic)
+- tmp+rename path drops in favor of in-place write (slot writes are bounded to one slot; flag flip is atomic)
 
 After Phase 1b: Y1's pipeline works with the new schema. Race-free across writes because writer never touches the slot reader is currently using.
 
@@ -6834,7 +6834,7 @@ All current readers pass `r2 = 0` except T_papp's PDU 0x13 GetCurrent paths, whi
 
 ### Known limitations (not blockers; tracked for follow-up)
 
-- **Upgrade from an older firmware** that wrote a 1104-byte file: `setLength(2213)` extends the file on the first new-schema flush, but `file[0]` momentarily holds whatever the OLD schema's audio_id LSB was — could be any byte. Trampolines reading during that one-flush window dispatch to whichever slot the byte's low bit points at, then read mostly-zero (new tail) or partial-old data. Stabilises after the first flush. Single-flush transient; acceptable.
+- **Upgrade from an older firmware** that wrote a 1104-byte file: `setLength(2213)` extends the file on the first new-schema flush, but `file[0]` momentarily holds whatever the OLD schema's audio_id LSB was — could be any byte. Trampolines reading during that one-flush window dispatch to whichever slot the byte's low bit points at, then read mostly-zero (new tail) or partial-old data. Stabilizes after the first flush. Single-flush transient; acceptable.
 
 ### Open question (preserved from Trace #80)
 
@@ -7028,7 +7028,7 @@ Per-session count of `AVRCP_HandleA2DPInfo info:1` events in `dual-bolt-20260520
 [BT] , 2, 33, 0, 7, 0, 3, 0, 42, 0, 40, 8, 4
 ```
 
-Decode: HCI ACL handle 0x033 len 7, L2CAP len 3 cid 0x42 (Bolt's AVDTP signaling channel), AVDTP payload `40 08 04` = TxLabel=4 / PT=Single / MsgType=Command / **SignalID=0x08 CLOSE** / ACP_SEID=1. Bolt is closing the stream endpoint cleanly on every track skip — normal AVDTP behaviour under AVDTP V13 §8.13 (STREAMING → OPEN → IDLE).
+Decode: HCI ACL handle 0x033 len 7, L2CAP len 3 cid 0x42 (Bolt's AVDTP signaling channel), AVDTP payload `40 08 04` = TxLabel=4 / PT=Single / MsgType=Command / **SignalID=0x08 CLOSE** / ACP_SEID=1. Bolt is closing the stream endpoint cleanly on every track skip — normal AVDTP behavior under AVDTP V13 §8.13 (STREAMING → OPEN → IDLE).
 
 Y1's mtkbt then cascades:
 1. Tears down PSM 0x19 L2CAP channels (AVDTP signaling + stream)
@@ -7351,7 +7351,7 @@ if DEBUG_NATIVE_LOG:
 
 Cost: +4 B (debug build only). Debug blob 3392 → 3396 B, headroom 628 → 624 B against the 4020 B cave. Release blob unchanged (3152 B).
 
-T4 and extended_T2 left untouched — the clobber is harmless there and a defensive push/pop would only add bytes without changing behaviour.
+T4 and extended_T2 left untouched — the clobber is harmless there and a defensive push/pop would only add bytes without changing behavior.
 
 ### MD5 pin update
 
@@ -7370,7 +7370,7 @@ Trace #88 fixed the T5 `r4`-clobber crash by wrapping the `T5id` debug log in `p
 - **Source site is indistinguishable.** The same `log_fmt_t5id` format string is used at all three call sites (T4 reactive CHANGED, extended_T2 INTERIM, T5 proactive CHANGED). Logcat shows `T5id=00` but doesn't say which path fired.
 - **Never cited as load-bearing.** Across 88 prior INVESTIGATION traces, `T5id` is referenced exactly once — by Trace #88, which documents it causing a crash. No trace ever used it as a positive diagnostic signal. Other Y1T tags (`T2reg`, `T9ps`, `T9papp`, `T9pos`) already confirm CHANGED emits with site-distinguishing names.
 
-The log was probably added during the Identifier-value design churn (commits `9c4ae0e` monotonic-counter → `53e6153` SELECTED 0x00*8) as a sanity check that the wire payload settled at the spec-correct zero value. Once the design stabilised, the log became dead weight.
+The log was probably added during the Identifier-value design churn (commits `9c4ae0e` monotonic-counter → `53e6153` SELECTED 0x00*8) as a sanity check that the wire payload settled at the spec-correct zero value. Once the design stabilized, the log became dead weight.
 
 ### Action
 

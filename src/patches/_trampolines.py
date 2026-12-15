@@ -2,7 +2,7 @@
 Trampoline assembly for libextavrcp_jni.so.
 
 Builds the dynamically-assembled trampoline blob at vaddr 0xac54 in the
-LOAD #1 page-padding area. Per-trampoline behaviour: docs/PATCHES.md.
+LOAD #1 page-padding area. Per-trampoline behavior: docs/PATCHES.md.
 Stack-frame / calling convention: docs/ARCHITECTURE.md. On-disk file
 schema: docs/BT-COMPLIANCE.md §4. PLT inventory: docs/BT-COMPLIANCE.md §3.
 
@@ -2487,7 +2487,7 @@ def _emit_t8(a: Asm) -> None:
     #
     # For 0x0a / 0x0b / 0x0c we ACK but emit no CHANGED — Y1 has no
     # multi-player / UID-database semantics, so the subscriptions stay
-    # idle (matching the reference TG's observed behaviour: INTERIM-ack
+    # idle (matching the reference TG's observed behavior: INTERIM-ack
     # at connection time, no CHANGED in steady state).
     a.label("t8_check_9")
     a.cmp_imm8(0, 0x09)

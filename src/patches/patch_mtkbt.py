@@ -291,13 +291,13 @@ BASE_PATCHES = [
         # ctxt[8] held from the `ldrb r1, [r4, 8]` at 0x1222e. After M6:
         #   ctxt[8] == 0x0F → INTERIM (movs at 0x12238 still sets 0x0F)
         #   ctxt[8] == 0x0D → CHANGED (r1 retains 0x0D from ldrb, identical
-        #                     to stock CHANGED-emit behaviour)
+        #                     to stock CHANGED-emit behavior)
         #   ctxt[8] == any other AV/C ctype value → that value reaches the wire
         #
         # Pure pass-through for the existing 0x0F / 0x0D call sites — every
         # current `reg_notievent_*_rsp` invocation in `_trampolines.py` and
         # `libextavrcp.so` passes r2 ∈ {0x0F INTERIM, 0x0D CHANGED}, so
-        # production wire behaviour is byte-identical to pre-M6 for all
+        # production wire behavior is byte-identical to pre-M6 for all
         # CTs that don't subscribe to new ctype values.
         #
         # End-to-end static verification (no ctype filtering anywhere
@@ -470,7 +470,7 @@ BASE_PATCHES = [
         "after":  bytes([0x00, 0xbf]),  # nop
     },
     {
-        # M4 — analogue of M2 on the TWIN outbound-frame builder fcn.0x6d0f0.
+        # M4 — analog of M2 on the TWIN outbound-frame builder fcn.0x6d0f0.
         #
         # fcn.0xf0bc dispatches outbound AVRCP responses through two
         # structurally-identical builders selected by IPC msg byte 9:
@@ -494,7 +494,7 @@ BASE_PATCHES = [
         # same INTERIM/CHANGED discriminator at 0x6d11e, same drop target
         # `movs r0, 0xd; pop {r3, r4, r5, pc}` at 0x6d19c. fcn.0x6d0f0
         # tail-calls b.w 0xae5e4 (L2CAP_SendData) directly, skipping
-        # fcn.0x6df20 — so M3's chip-busy SET has no analogue on Path B.
+        # fcn.0x6df20 — so M3's chip-busy SET has no analog on Path B.
         "name":   "[M4] Outbound-frame drop bypass: NOP gate 1 list-contains check on twin builder (mtkbt 0x6d116)",
         "offset": 0x6d116,
         "before": bytes([0x41, 0xd0]),  # beq 0x6d19c (drop with rc=0xd)
