@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/spec/v2.0.0.html). For full prose detail on any entry, see `git log`.
 
+## [Unreleased]
+### Changed
+- Y1Bridge's version matches the koensayr release, starting at 2.5.0, so `dumpsys package com.koensayr.y1.bridge` on the device shows which release is installed. `tools/release.sh` bumps it with each release.
+
 ## [2.5.0] - 2026-12-15
 ### Fixed
 - Firmware downloaded through Innioasis Updater CE (3.0.7, 3.1.2) and Innioasis's own 3.1.2 download is accepted. Firmware is identified by its system image rather than the download archive, so repackaged downloads of a known image work.

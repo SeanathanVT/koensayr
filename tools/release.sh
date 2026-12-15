@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# release.sh — bump apply.bash's # Version: header, fold [Unreleased]
+# release.sh — bump apply.bash's # Version: header and Y1Bridge's
+# versionName / versionCode, fold [Unreleased]
 # into a fresh CHANGELOG section, commit, tag, and (with --push) push.
 # Validates preconditions up front; exits non-zero on failure without
 # partial-applying.
@@ -15,15 +16,17 @@ case "${1:-}" in
         cat <<EOF
 Usage: ./tools/release.sh <semver> [--push]
 
-Release helper. Bumps apply.bash's # Version: header, renames
-[Unreleased] in CHANGELOG.md to [<version>] - YYYY-MM-DD, commits both,
-and creates an annotated v<version> tag at HEAD.
+Release helper. Bumps apply.bash's # Version: header and Y1Bridge's
+versionName / versionCode, renames [Unreleased] in CHANGELOG.md to
+[<version>] - YYYY-MM-DD, commits all three, and creates an annotated
+v<version> tag at HEAD.
 
 A new empty [Unreleased] section is NOT prepended; add one when the
 next batch of changes actually lands.
 
 Refuses to proceed unless: <semver> is strict X.Y.Z (no v prefix,
-no pre-release / build metadata), the working tree is clean,
+no pre-release / build metadata, minor and patch below 100), the
+working tree is clean,
 no tag named v<semver> already exists, and [Unreleased] has at least
 one bulleted entry.
 
@@ -58,17 +61,21 @@ elif [ -n "${2:-}" ]; then
 fi
 
 # Strict semver — match the existing tag scheme. Reject 'v' prefix in the arg
-# (we add it for the tag) and reject pre-release / build metadata.
-if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+# (we add it for the tag) and reject pre-release / build metadata. Minor and
+# patch stay below 100 so the Y1Bridge versionCode below can't collide.
+if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
     echo "ERROR: '$VERSION' is not a strict X.Y.Z semver" >&2
-    echo "       (no 'v' prefix, no pre-release, no build metadata)" >&2
+    echo "       (no 'v' prefix, no pre-release, no build metadata," >&2
+    echo "       no leading zeros, minor and patch below 100)" >&2
     exit 1
 fi
+VERSION_CODE=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
 BASH_FILE="apply.bash"
+GRADLE_FILE="src/Y1Bridge/app/build.gradle"
 CHANGELOG="CHANGELOG.md"
 TAG="v$VERSION"
 TODAY="$(date +%Y-%m-%d)"
@@ -129,6 +136,7 @@ echo "---"
 echo
 echo "Files to be modified:"
 echo "  - $BASH_FILE  (# Version: bump)"
+echo "  - $GRADLE_FILE  (versionName $VERSION, versionCode $VERSION_CODE)"
 echo "  - $CHANGELOG  (rename [Unreleased] → [$VERSION] - $TODAY)"
 echo "Then: commit + annotated tag $TAG."
 if $PUSH; then
@@ -148,6 +156,11 @@ echo
 # violation of the "never partial-applies" promise.
 if ! grep -qE '^# Version:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+[[:space:]]*$' "$BASH_FILE"; then
     echo "ERROR: $BASH_FILE has no '# Version:' header in the expected format." >&2
+    exit 1
+fi
+if ! grep -qE '^[[:space:]]+versionCode = [0-9]+$' "$GRADLE_FILE" \
+    || ! grep -qE '^[[:space:]]+versionName = "[^"]+"$' "$GRADLE_FILE"; then
+    echo "ERROR: $GRADLE_FILE has no versionCode / versionName in the expected format." >&2
     exit 1
 fi
 
@@ -190,10 +203,22 @@ if ! grep -qE "^# Version:[[:space:]]+${VERSION}[[:space:]]*$" "$BASH_FILE"; the
 fi
 echo "[bumped] $BASH_FILE  '# Version: $VERSION'"
 
+sed -i.bak -E \
+    -e "s/^([[:space:]]+versionCode = )[0-9]+$/\\1$VERSION_CODE/" \
+    -e "s/^([[:space:]]+versionName = )\"[^\"]+\"$/\\1\"$VERSION\"/" \
+    "$GRADLE_FILE"
+rm -f "$GRADLE_FILE.bak"
+if ! grep -qE "^[[:space:]]+versionCode = ${VERSION_CODE}$" "$GRADLE_FILE" \
+    || ! grep -qE "^[[:space:]]+versionName = \"${VERSION}\"$" "$GRADLE_FILE"; then
+    echo "ERROR: Y1Bridge version bump didn't take. Check $GRADLE_FILE." >&2
+    exit 1
+fi
+echo "[bumped] $GRADLE_FILE  versionName $VERSION, versionCode $VERSION_CODE"
+
 # 7b — commit. Message = "Release v$VERSION" + the new CHANGELOG section body.
 # --cleanup=verbatim preserves '### Added' / '### Changed' / '### Fixed' headers
 # (default cleanup strips lines starting with '#').
-git add "$BASH_FILE" "$CHANGELOG"
+git add "$BASH_FILE" "$GRADLE_FILE" "$CHANGELOG"
 { printf 'Release v%s\n\n' "$VERSION"; cat "$RELEASE_BODY"; } \
     | git commit --cleanup=verbatim -F -
 echo "[committed] $(git log -1 --pretty='%h %s')"
