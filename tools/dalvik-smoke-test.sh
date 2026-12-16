@@ -36,7 +36,7 @@ mirror, pinned by SHA-256. Cached in tools/dalvik-smoke-test/cache/.
 
 Disk:    ~250 MB
 Network: ~200 MB (skipped on cache hit)
-Time:    ~1 minute per run without KVM (TCG emulation), plus the first download
+Time:    ~1 minute per run (TCG emulation), plus the first download
 Prereq:  qemu-system-i386 (dnf install qemu-system-x86-core,
          apt install qemu-system-x86), xorriso, curl, python3, sha256sum
 EOF
@@ -170,7 +170,8 @@ xorriso -as mkisofs -quiet -R -J -o "${RUN}/payload.iso" "${RUN}/payload" 2>/dev
 
 echo "Booting Android-x86 4.2.2 (serial log: ${RUN}/console.log).."
 mkfifo "${RUN}/console.in"
-qemu-system-i386 -accel kvm -accel tcg -m 1024 -display none -vga std -no-reboot \
+# TCG only: under KVM the guest hangs in its first pm install.
+qemu-system-i386 -accel tcg -m 1024 -display none -vga std -no-reboot \
     -kernel "${RUN}/kernel" -initrd "${RUN}/initrd.img" \
     -append "root=/dev/ram0 androidboot.hardware=android_x86 console=ttyS0,115200 quiet SRC= DATA=" \
     -drive "file=${iso},media=cdrom,index=0,readonly=on" \
