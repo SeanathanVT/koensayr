@@ -137,8 +137,26 @@ echo "SMOKE build $(getprop ro.build.version.release) sdk=$(getprop ro.build.ver
 mkdir -p $F
 chmod 771 /data/data/com.innioasis.y1
 chmod 777 $F
+# install_apk <apk>: pm install with a 90 s watchdog. On a stall, dump the
+# package manager's state and end the run so the host reports it right away.
+install_apk() {
+    pm install "$1" >/dev/null 2>&1 &
+    p=$!
+    i=0
+    while kill -0 $p 2>/dev/null; do
+        if [ $i -ge 90 ]; then
+            echo "SMOKE diag pm install $1 still running after 90 s"
+            logcat -d -v brief | tail -n 40 | sed 's/^/SMOKE diag /'
+            ps | grep -E 'installd|dexopt|system_server|defcontainer| pm$|app_process' | sed 's/^/SMOKE diag ps /'
+            echo "SMOKE end"
+            exit 1
+        fi
+        sleep 1
+        i=$((i+1))
+    done
+}
 echo "SMOKE step install probe"
-pm install $T/probe.apk >/dev/null
+install_apk $T/probe.apk
 wait_log() {
     i=0
     until logcat -d -v raw -s "$1" | grep -q "$2" || [ $i -ge 120 ]; do sleep 1; i=$((i+1)); done
@@ -155,7 +173,7 @@ for v in a b; do
     chmod 644 $F/y1-track-info
     logcat -c
     echo "SMOKE step install $v"
-    pm install $T/$v.apk >/dev/null
+    install_apk $T/$v.apk
     logcat -d | grep -E 'VFY|dexopt' | sed "s/^/SMOKE $v install /"
     logcat -c
     am broadcast -a android.intent.action.BOOT_COMPLETED -n com.koensayr.y1.bridge/.BootReceiver >/dev/null

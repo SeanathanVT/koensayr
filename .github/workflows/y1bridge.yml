@@ -53,8 +53,8 @@ jobs:
         run: |
           log=tools/dalvik-smoke-test/cache/run/console.log
           [ -f "$log" ] || exit 0
-          msg=$(tr -cd '\11\12\40-\176\200-\377' <"$log" | tail -n 40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-          echo "::error title=Guest console (last 40 lines)::${msg}"
+          msg=$(tr -cd '\11\12\40-\176\200-\377' <"$log" | tail -n 80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Guest console (last 80 lines)::${msg}"
 
       - if: failure()
         uses: actions/upload-artifact@v7
