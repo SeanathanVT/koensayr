@@ -2,7 +2,7 @@
 #
 # regression.sh — run every patcher, release and --debug, against each
 # enrolled stock firmware and check the outputs against their pinned MD5s.
-# Prereqs: curl, unzip, debugfs (e2fsprogs), sha256sum, md5sum, python3 with
+# Prereqs: curl, unzip, debugfs (e2fsprogs), sha256sum, python3 with
 # androguard (tools/setup.sh), Java 11-21.
 
 set -euo pipefail
@@ -15,8 +15,8 @@ Usage: ./tools/regression.sh
 For each stock firmware below it downloads the Updater CE rom.zip, pulls
 the patch targets out of system.img with debugfs (no mount, no sudo), and
 runs every patcher with and without KOENSAYR_DEBUG=1. The byte patchers
-check their own output MD5s; the music APK is checked against APK_MD5S in
-this script. Prints PASS or a list of failures and exits non-zero.
+check their own output MD5s; the music APK's contents are checked against
+APK_MD5S in this script. Prints PASS or a list of failures and exits non-zero.
 
 Firmware: y1-community/y1-stock-rom releases 3.0.2, 3.0.7, 3.1.2, pinned
 by SHA-256. Cached in tools/regression-cache/.
@@ -49,13 +49,14 @@ BYTE_PATCHES=(
     "usr/keylayout/AVRCP.kl|patch_avrcp_kl.py"
 )
 
-# Pinned here, not in patch_y1_apk.py: the APK is rebuilt by apktool under
-# the host's JDK and zlib, which CI holds fixed and users' machines don't.
+# MD5 over each entry's name and uncompressed data, not the zip file: the
+# zip bytes depend on the host's zlib (zlib-ng deflates differently).
+# Pinned here, not in patch_y1_apk.py, since apktool also runs on the host JDK.
 # <version>|<release MD5>|<debug MD5>
 APK_MD5S=(
-    "3.0.2|b9b4655beb11fe686adf03495499b464|38b3e2efab713d6e0c187bc740c476ce"
-    "3.0.7|8463c53930b66c2cdb6f857d23a8aad1|4e569b42510315a5c0512e2b2003defc"
-    "3.1.2|c071e16d6d36bed3ecfae1aee6b67e55|c36d56e4877218a2243dc044628e08b6"
+    "3.0.2|75ad04ee543e057b11dd07b94f86fdcd|a9846a47240344551f49d4c5cd8e4e9e"
+    "3.0.7|2b9195cb3c4cd5f0d7a65021af290912|e018ffc042761c59f9e06e961989a956"
+    "3.1.2|ded38c9572f849bfc855c658b449a48e|11572356922259f66dc02733001c238c"
 )
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -65,7 +66,7 @@ CACHE="${TOOLS_DIR}/regression-cache"
 RUN="${CACHE}/run"
 
 missing=()
-for c in curl unzip debugfs sha256sum md5sum python3 java; do
+for c in curl unzip debugfs sha256sum python3 java; do
     command -v "$c" >/dev/null 2>&1 || missing+=("$c")
 done
 if (( ${#missing[@]} )); then
@@ -126,11 +127,14 @@ for row in "${ROMS[@]}"; do
         log="${out}/music-apk.log"
         if (cd "$out" && KOENSAYR_DEBUG="$debug" "$PYTHON" "${PATCHES_DIR}/patch_y1_apk.py" \
                 --clean-staging "${stock}/${apk_rel##*/}" >"$log" 2>&1); then
-            got=$(md5sum "${out}/output/com.innioasis.y1_${ver}-patched.apk" | awk '{print $1}')
+            got=$("$PYTHON" -c 'import hashlib, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); h = hashlib.md5()
+for i in z.infolist(): h.update(i.filename.encode() + b"\0" + z.read(i))
+print(h.hexdigest())' "${out}/output/com.innioasis.y1_${ver}-patched.apk")
             if [[ "$got" == "$want" ]]; then
                 echo "  ok    music APK"
             else
-                echo "  FAIL  music APK md5 ${got}, expected ${want}"
+                echo "  FAIL  music APK content md5 ${got}, expected ${want}"
                 failures+=("${ver} ${mode} music APK")
             fi
         else
