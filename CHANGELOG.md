@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Changed
 - Y1Bridge's version matches the koensayr release, starting at 2.5.0, so `dumpsys package com.koensayr.y1.bridge` on the device shows which release is installed. `tools/release.sh` bumps it with each release.
+- `tools/release.sh` works with a PR-only `main`: `stage <version>` creates `release/<version>` with the version bumps staged, and `tag <version>` tags the merged release on `main`.
 
 ## [2.5.0] - 2026-12-15
 ### Fixed
