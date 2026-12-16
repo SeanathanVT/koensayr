@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/spec/v2.0.0.html). For full prose detail on any entry, see `git log`.
 
-## [Unreleased]
+## [2.5.2] - 2026-12-16
 ### Added
 - `tools/regression.sh`: runs every patcher, release and `--debug`, against the 3.0.2, 3.0.7, and 3.1.2 stock firmware and checks each output against its pinned MD5. CI runs it on patcher changes.
 
