@@ -7,7 +7,7 @@ Guidance for coding agents working on Koensayr. Background: [`README.md`](README
 The pinned hashes are the regression suite. Not every contributor has a Y1, so every change must be verifiable without one; test on a device too when you can.
 
 - Byte patchers pin `STOCK_MD5`, `OUTPUT_MD5`, and `OUTPUT_DEBUG_MD5`. A change must leave the release and `--debug` outputs byte-identical for every supported firmware, unless changing them is the point; then take the new MD5s from a real run.
-- `patch_y1_apk.py`: diff the patched smali for every supported firmware, release and `--debug`, before and after the change. `tools/regression.sh` pins the patched APK's content MD5s (`APK_MD5S`); update them from its output when the change is intended.
+- `patch_y1_apk.py`: diff the patched smali for every supported firmware, release and `--debug`, before and after the change. `tools/regression.sh` pins an MD5 of the patched smali (`APK_MD5S`); update them from its output when the change is intended.
 - [`tools/regression.sh`](tools/regression.sh) runs every patcher, release and `--debug`, against each supported firmware's Updater CE download. [`regression.yml`](.github/workflows/regression.yml) runs it on PRs that touch `src/patches/`.
 - Smali anchors match code shape plus an expected site count. Never anchor on `.line` numbers or register numbers; they shift between firmware builds.
 - Lint: `ruff check` (rules in `ruff.toml`) and `shellcheck --severity=warning` on tracked shell scripts, as [`lint.yml`](.github/workflows/lint.yml) runs them.

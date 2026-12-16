@@ -15,8 +15,8 @@ Usage: ./tools/regression.sh
 For each stock firmware below it downloads the Updater CE rom.zip, pulls
 the patch targets out of system.img with debugfs (no mount, no sudo), and
 runs every patcher with and without KOENSAYR_DEBUG=1. The byte patchers
-check their own output MD5s; the music APK's contents are checked against
-APK_MD5S in this script. Prints PASS or a list of failures and exits non-zero.
+check their own output MD5s; the music APK's patched smali is checked
+against APK_MD5S in this script. Prints PASS or a list of failures and exits non-zero.
 
 Firmware: y1-community/y1-stock-rom releases 3.0.2, 3.0.7, 3.1.2, pinned
 by SHA-256. Cached in tools/regression-cache/.
@@ -49,14 +49,14 @@ BYTE_PATCHES=(
     "usr/keylayout/AVRCP.kl|patch_avrcp_kl.py"
 )
 
-# MD5 over each entry's name and uncompressed data, not the zip file: the
-# zip bytes depend on the host's zlib (zlib-ng deflates differently).
-# Pinned here, not in patch_y1_apk.py, since apktool also runs on the host JDK.
+# MD5 over the patched smali tree (sorted paths + contents), not the APK:
+# apktool orders DEX classes by directory listing order, which differs per
+# filesystem, and the zip bytes depend on the host's zlib.
 # <version>|<release MD5>|<debug MD5>
 APK_MD5S=(
-    "3.0.2|75ad04ee543e057b11dd07b94f86fdcd|a9846a47240344551f49d4c5cd8e4e9e"
-    "3.0.7|2b9195cb3c4cd5f0d7a65021af290912|e018ffc042761c59f9e06e961989a956"
-    "3.1.2|ded38c9572f849bfc855c658b449a48e|11572356922259f66dc02733001c238c"
+    "3.0.2|1b03bbf902af2d157ca5023a8a5fc177|133792ef3ba4b9cee40df1316e6d49ab"
+    "3.0.7|7ffb71b74a7ae43652a5565d67a6322a|c07ec6e39efc5b8c534cab68b6d4b5c3"
+    "3.1.2|6418005e4cf8dcd1f8ed9299b3c32087|d6f3c2927dd3d0bba60873b612ff686f"
 )
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -127,14 +127,15 @@ for row in "${ROMS[@]}"; do
         log="${out}/music-apk.log"
         if (cd "$out" && KOENSAYR_DEBUG="$debug" "$PYTHON" "${PATCHES_DIR}/patch_y1_apk.py" \
                 --clean-staging "${stock}/${apk_rel##*/}" >"$log" 2>&1); then
-            got=$("$PYTHON" -c 'import hashlib, sys, zipfile
-z = zipfile.ZipFile(sys.argv[1]); h = hashlib.md5()
-for i in z.infolist(): h.update(i.filename.encode() + b"\0" + z.read(i))
-print(h.hexdigest())' "${out}/output/com.innioasis.y1_${ver}-patched.apk")
+            got=$("$PYTHON" -c 'import glob, hashlib, sys
+h = hashlib.md5()
+for f in sorted(glob.glob("smali*/**/*.smali", root_dir=sys.argv[1], recursive=True)):
+    h.update(f.encode() + b"\0" + open(f"{sys.argv[1]}/{f}", "rb").read())
+print(h.hexdigest())' "${TOOLS_DIR}/../staging/y1-apk/unpacked")
             if [[ "$got" == "$want" ]]; then
                 echo "  ok    music APK"
             else
-                echo "  FAIL  music APK content md5 ${got}, expected ${want}"
+                echo "  FAIL  music APK smali md5 ${got}, expected ${want}"
                 failures+=("${ver} ${mode} music APK")
             fi
         else
