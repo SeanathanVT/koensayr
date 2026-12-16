@@ -6,10 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 ### Fixed
-- `tools/dalvik-smoke-test.sh` no longer hangs when qemu gives the guest a network (Ubuntu's qemu does by default); the guest runs offline.
+- `tools/dalvik-smoke-test.sh` no longer hangs when qemu gives the guest a network (Ubuntu's qemu does by default); the guest runs offline under TCG emulation, and a stalled run fails within minutes with the guest console tail.
 
 ### Changed
 - Y1Bridge's version matches the koensayr release, starting at 2.5.0, so `dumpsys package com.koensayr.y1.bridge` on the device shows which release is installed. `tools/release.sh` bumps it with each release.
+- `tools/release.sh` works with a PR-only `main`: `stage <version>` creates `release/<version>` with the version bumps staged, and `tag <version>` tags the merged release on `main`.
 
 ## [2.5.0] - 2026-12-15
 ### Fixed
