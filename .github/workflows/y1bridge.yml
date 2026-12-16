@@ -14,6 +14,7 @@ permissions:
 jobs:
   smoke-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,7 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso
 
-      - uses: actions/cache@v6
+      - id: iso
+        uses: actions/cache/restore@v6
         with:
           path: tools/dalvik-smoke-test/cache/android-x86-4.2-20130228.iso
           key: android-x86-4.2-20130228-fe91eb4e
@@ -44,3 +46,19 @@ jobs:
           cp src/Y1Bridge/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/candidate.apk"
 
       - run: ./tools/dalvik-smoke-test.sh "$RUNNER_TEMP/baseline.apk" "$RUNNER_TEMP/candidate.apk"
+
+      # Saved even when the test fails, so a retry skips the ~200 MB download.
+      - if: always() && steps.iso.outputs.cache-hit != 'true' && hashFiles('tools/dalvik-smoke-test/cache/android-x86-4.2-20130228.iso') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: tools/dalvik-smoke-test/cache/android-x86-4.2-20130228.iso
+          key: android-x86-4.2-20130228-fe91eb4e
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-run
+          path: |
+            tools/dalvik-smoke-test/cache/run/console.log
+            tools/dalvik-smoke-test/cache/run/results.txt
+          if-no-files-found: ignore

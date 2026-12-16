@@ -180,12 +180,14 @@ qemu_pid=$!
 exec 3>"${RUN}/console.in"
 trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
 
+console_tail() { echo "--- last 40 console lines ---" >&2; tr -d '\r' <"${RUN}/console.log" | tail -n 40 >&2; }
+
 # wait_for <regex> <seconds>: poll the serial log until a line matches.
 wait_for() {
     local deadline=$((SECONDS + $2))
     until tr -d '\r' <"${RUN}/console.log" | grep -qE "$1"; do
-        kill -0 "$qemu_pid" 2>/dev/null || { echo "ERROR: qemu exited; see ${RUN}/console.log" >&2; exit 1; }
-        (( SECONDS < deadline )) || { echo "ERROR: timed out waiting for '$1'; see ${RUN}/console.log" >&2; exit 1; }
+        kill -0 "$qemu_pid" 2>/dev/null || { echo "ERROR: qemu exited; see ${RUN}/console.log" >&2; console_tail; exit 1; }
+        (( SECONDS < deadline )) || { echo "ERROR: timed out waiting for '$1'; see ${RUN}/console.log" >&2; console_tail; exit 1; }
         sleep 2
     done
 }
