@@ -6,7 +6,7 @@
 # Add a row to support a new build.
 #
 # Author:    Sean Halpin (github.com/SeanathanVT)
-# Version:   2.5.0
+# Version:   2.5.1
 # Changelog: see CHANGELOG.md
 # Patches:   see docs/PATCHES.md
 #
