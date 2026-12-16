@@ -194,8 +194,8 @@ xorriso -as mkisofs -quiet -R -J -o "${RUN}/payload.iso" "${RUN}/payload" 2>/dev
 
 echo "Booting Android-x86 4.2.2 (serial log: ${RUN}/console.log).."
 mkfifo "${RUN}/console.in"
-# TCG only: under KVM the guest hangs in its first pm install.
-qemu-system-i386 -accel tcg -m 1024 -display none -vga std -no-reboot \
+# No guest network: with one, the first pm install never returns.
+qemu-system-i386 -accel tcg -m 1024 -nic none -display none -vga std -no-reboot \
     -kernel "${RUN}/kernel" -initrd "${RUN}/initrd.img" \
     -append "root=/dev/ram0 androidboot.hardware=android_x86 console=ttyS0,115200 quiet SRC= DATA=" \
     -drive "file=${iso},media=cdrom,index=0,readonly=on" \
