@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/spec/v2.0.0.html). For full prose detail on any entry, see `git log`.
 
 ## [Unreleased]
+### Fixed
+- `tools/dalvik-smoke-test.sh` no longer hangs on hosts with KVM; it runs the guest under qemu's TCG emulation.
+
 ### Changed
 - Y1Bridge's version matches the koensayr release, starting at 2.5.0, so `dumpsys package com.koensayr.y1.bridge` on the device shows which release is installed. `tools/release.sh` bumps it with each release.
 
