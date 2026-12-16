@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/spec/v2.0.0.html). For full prose detail on any entry, see `git log`.
 
+## [Unreleased]
+### Added
+- `tools/regression.sh`: runs every patcher, release and `--debug`, against the 3.0.2, 3.0.7, and 3.1.2 stock firmware and checks each output against its pinned MD5. CI runs it on patcher changes.
+
 ## [2.5.1] - 2026-12-15
 ### Fixed
 - `tools/dalvik-smoke-test.sh` no longer hangs when qemu gives the guest a network (Ubuntu's qemu does by default); the guest runs offline under TCG emulation, and a stalled run fails within minutes with the guest console tail.
