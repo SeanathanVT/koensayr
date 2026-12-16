@@ -95,4 +95,6 @@ Source is tiny — three files total:
 
 `tools/dalvik-smoke-test.sh <baseline.apk> <candidate.apk>` installs both builds
 on Android-x86 4.2.2 (Dalvik) under qemu, runs every Binder transaction, and
-diffs the replies. Use it for toolchain bumps; see its `--help`.
+diffs the replies. Use it for toolchain bumps; see its `--help`. CI runs it on
+every PR that touches Y1Bridge or the smoke test, PR base against PR head
+([`y1bridge.yml`](../../.github/workflows/y1bridge.yml)).

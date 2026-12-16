@@ -36,7 +36,7 @@ mirror, pinned by SHA-256. Cached in tools/dalvik-smoke-test/cache/.
 
 Disk:    ~250 MB
 Network: ~200 MB (skipped on cache hit)
-Time:    ~1 minute per run without KVM (TCG emulation), plus the first download
+Time:    ~1 minute per run (TCG emulation), plus the first download
 Prereq:  qemu-system-i386 (dnf install qemu-system-x86-core,
          apt install qemu-system-x86), xorriso, curl, python3, sha256sum
 EOF
@@ -49,8 +49,8 @@ esac
 ISO_NAME="android-x86-4.2-20130228.iso"
 ISO_URL="https://archive.org/download/sjarb_android_20130228/${ISO_NAME}"
 ISO_SHA256="fe91eb4e62a4ebe3983de48e431536e79ce39ae2c2200e6647bf89a1d2a8917b"
-BOOT_TIMEOUT=600
-RUN_TIMEOUT=1800
+IDLE_TIMEOUT=180
+TOTAL_TIMEOUT=900
 
 for f in "$1" "$2"; do
     [[ -f "$f" ]] || { echo "ERROR: ${f} not found" >&2; exit 2; }
@@ -130,12 +130,32 @@ EOF
 cat > "${RUN}/payload/run.sh" <<'EOF'
 T=$1
 F=/data/data/com.innioasis.y1/files
+echo "SMOKE step boot-wait"
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
 echo "SMOKE build $(getprop ro.build.version.release) sdk=$(getprop ro.build.version.sdk)"
 mkdir -p $F
 chmod 771 /data/data/com.innioasis.y1
 chmod 777 $F
-pm install $T/probe.apk >/dev/null
+# install_apk <apk>: pm install with a 90 s watchdog. On a stall, dump the
+# package manager's state and end the run so the host reports it right away.
+install_apk() {
+    pm install "$1" >/dev/null 2>&1 &
+    p=$!
+    i=0
+    while kill -0 $p 2>/dev/null; do
+        if [ $i -ge 90 ]; then
+            echo "SMOKE diag pm install $1 still running after 90 s"
+            logcat -d -v brief | tail -n 40 | sed 's/^/SMOKE diag /'
+            ps | grep -E 'installd|dexopt|system_server|defcontainer|app_process' | sed 's/^/SMOKE diag ps /'
+            echo "SMOKE end"
+            exit 1
+        fi
+        sleep 1
+        i=$((i+1))
+    done
+}
+echo "SMOKE step install probe"
+install_apk $T/probe.apk
 wait_log() {
     i=0
     until logcat -d -v raw -s "$1" | grep -q "$2" || [ $i -ge 120 ]; do sleep 1; i=$((i+1)); done
@@ -151,15 +171,18 @@ for v in a b; do
     cat $T/track-paused > $F/y1-track-info
     chmod 644 $F/y1-track-info
     logcat -c
-    pm install $T/$v.apk >/dev/null
+    echo "SMOKE step install $v"
+    install_apk $T/$v.apk
     logcat -d | grep -E 'VFY|dexopt' | sed "s/^/SMOKE $v install /"
     logcat -c
     am broadcast -a android.intent.action.BOOT_COMPLETED -n com.koensayr.y1.bridge/.BootReceiver >/dev/null
     wait_log Y1Bridge:D onCreate
     logcat -d | grep -E 'Y1Bridge|AndroidRuntime.*FATAL|VFY' | sed "s/^/SMOKE $v start /"
+    echo "SMOKE step probe $v paused"
     probe $v paused
     echo "SMOKE $v papp $(busybox hexdump -e '2/1 "%02x"' $F/y1-papp-set 2>/dev/null)"
     cat $T/track-playing > $F/y1-track-info
+    echo "SMOKE step probe $v playing"
     probe $v playing
     pm uninstall com.koensayr.y1.bridge >/dev/null
 done
@@ -170,7 +193,8 @@ xorriso -as mkisofs -quiet -R -J -o "${RUN}/payload.iso" "${RUN}/payload" 2>/dev
 
 echo "Booting Android-x86 4.2.2 (serial log: ${RUN}/console.log).."
 mkfifo "${RUN}/console.in"
-qemu-system-i386 -accel kvm -accel tcg -m 1024 -display none -vga std -no-reboot \
+# No guest network: with one, the first pm install never returns.
+qemu-system-i386 -accel tcg -m 1024 -nic none -display none -vga std -no-reboot \
     -kernel "${RUN}/kernel" -initrd "${RUN}/initrd.img" \
     -append "root=/dev/ram0 androidboot.hardware=android_x86 console=ttyS0,115200 quiet SRC= DATA=" \
     -drive "file=${iso},media=cdrom,index=0,readonly=on" \
@@ -180,20 +204,30 @@ qemu_pid=$!
 exec 3>"${RUN}/console.in"
 trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
 
-# wait_for <regex> <seconds>: poll the serial log until a line matches.
+console_tail() { echo "--- last 40 console lines ---" >&2; tr -d '\r' <"${RUN}/console.log" | tail -n 40 >&2; }
+
+# wait_for <regex>: poll the serial log until a line matches. Fails when the
+# log stops growing for IDLE_TIMEOUT s or the run passes TOTAL_TIMEOUT s.
+started=$SECONDS
 wait_for() {
-    local deadline=$((SECONDS + $2))
+    local size=-1 grown=$SECONDS cur
     until tr -d '\r' <"${RUN}/console.log" | grep -qE "$1"; do
-        kill -0 "$qemu_pid" 2>/dev/null || { echo "ERROR: qemu exited; see ${RUN}/console.log" >&2; exit 1; }
-        (( SECONDS < deadline )) || { echo "ERROR: timed out waiting for '$1'; see ${RUN}/console.log" >&2; exit 1; }
+        kill -0 "$qemu_pid" 2>/dev/null || { echo "ERROR: qemu exited; see ${RUN}/console.log" >&2; console_tail; exit 1; }
+        cur=$(wc -c <"${RUN}/console.log")
+        (( cur == size )) || { size=$cur; grown=$SECONDS; }
+        if (( SECONDS - grown >= IDLE_TIMEOUT || SECONDS - started >= TOTAL_TIMEOUT )); then
+            echo "ERROR: timed out waiting for '$1'; see ${RUN}/console.log" >&2
+            console_tail
+            exit 1
+        fi
         sleep 2
     done
 }
 
-wait_for 'root@x86' "$BOOT_TIMEOUT"
+wait_for 'root@x86'
 echo 'mkdir -p /data/t && mount -t iso9660 -o ro /dev/block/sr1 /data/t && sh /data/t/run.sh /data/t' >&3
 echo "Running tests in the guest.."
-wait_for '^SMOKE end' "$RUN_TIMEOUT"
+wait_for '^SMOKE end'
 
 tr -d '\r' <"${RUN}/console.log" | grep '^SMOKE ' >"${RUN}/results.txt"
 grep "^SMOKE build" "${RUN}/results.txt" | cut -d" " -f2-

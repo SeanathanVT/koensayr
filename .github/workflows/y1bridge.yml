@@ -1,0 +1,66 @@
+name: Y1Bridge
+
+on:
+  pull_request:
+    paths:
+      - "src/Y1Bridge/**"
+      - "tools/dalvik-smoke-test.sh"
+      - "tools/dalvik-smoke-test/**"
+      - ".github/workflows/y1bridge.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install qemu and xorriso
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 xorriso
+
+      - id: iso
+        uses: actions/cache/restore@v6
+        with:
+          path: tools/dalvik-smoke-test/cache/android-x86-4.2-20130228.iso
+          key: android-x86-4.2-20130228-fe91eb4e
+
+      - name: Build baseline (PR base) and candidate (PR head)
+        run: |
+          git worktree add ../base "${{ github.event.pull_request.base.sha }}"
+          (cd ../base/src/Y1Bridge && ./gradlew -q assembleDebug)
+          (cd src/Y1Bridge && ./gradlew -q assembleDebug)
+          cp ../base/src/Y1Bridge/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/baseline.apk"
+          cp src/Y1Bridge/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/candidate.apk"
+
+      - run: ./tools/dalvik-smoke-test.sh "$RUNNER_TEMP/baseline.apk" "$RUNNER_TEMP/candidate.apk"
+
+      # Saved even when the test fails, so a retry skips the ~200 MB download.
+      - if: always() && steps.iso.outputs.cache-hit != 'true' && hashFiles('tools/dalvik-smoke-test/cache/android-x86-4.2-20130228.iso') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: tools/dalvik-smoke-test/cache/android-x86-4.2-20130228.iso
+          key: android-x86-4.2-20130228-fe91eb4e
+
+      # Shows the guest console on the PR's checks without opening the job log.
+      - if: failure()
+        run: |
+          log=tools/dalvik-smoke-test/cache/run/console.log
+          [ -f "$log" ] || exit 0
+          msg=$(tr -cd '\11\12\40-\176\200-\377' <"$log" | tail -n 80 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Guest console (last 80 lines)::${msg}"
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test-run
+          path: |
+            tools/dalvik-smoke-test/cache/run/console.log
+            tools/dalvik-smoke-test/cache/run/results.txt
+          if-no-files-found: ignore
