@@ -48,7 +48,7 @@ jobs:
           path: tools/dalvik-smoke-test/cache/android-x86-4.2-20130228.iso
           key: android-x86-4.2-20130228-fe91eb4e
 
-      # Annotations are readable through the public API without a token.
+      # Shows the guest console on the PR's checks without opening the job log.
       - if: failure()
         run: |
           log=tools/dalvik-smoke-test/cache/run/console.log
